@@ -25,19 +25,19 @@ jobs:
         shell: powershell
         run: |
           .\toolkit\Build.ps1
-          $exe = Get-Item dist/Toolkit/TwilightHammerToolkit.exe
+          $exe = Get-Item dist/Toolkit/TwilightHammerLauncher.exe
           $version = $exe.VersionInfo
-          if ($version.ProductName -ne 'Twilight Hammer Toolkit' -or
+          if ($version.ProductName -ne 'Twilight Hammer Launcher' -or
               $version.ProductVersion -notmatch '^\d+\.\d+\.\d+$' -or
               $version.FileVersion -ne "$($version.ProductVersion).0") {
-            throw 'Unexpected Toolkit product metadata.'
+            throw 'Unexpected launcher product metadata.'
           }
           Get-FileHash $exe.FullName -Algorithm SHA256
       - name: Upload unsigned EXE for signing
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: toolkit-unsigned
-          path: dist/Toolkit/TwilightHammerToolkit.exe
+          path: dist/Toolkit/TwilightHammerLauncher.exe
           if-no-files-found: error
       - name: Upload release documentation
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
