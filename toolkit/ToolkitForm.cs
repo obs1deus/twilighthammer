@@ -23,7 +23,7 @@ internal sealed class ToolkitForm : Form {
     private readonly Dictionary<string,CheckBox> picks=new Dictionary<string,CheckBox>();
     private readonly CheckBox enableTweaks=Check("Apply client tweaks"), laa=Check("Enable Large Address Aware"), audio=Check("Enable background sounds");
     private readonly CheckBox autoLoot=Check("Always auto-loot (hold Shift for manual loot)");
-    private readonly NumericUpDown plates=Number(1,100,30), fov=Number(60,150,110), render=Number(777,3000,2200), clutter=Number(0,1000,300), camera=Number(1,100,75);
+    private readonly NumericUpDown plates=Number(1,41,30), fov=Number(60,130,110), render=Number(777,1500,1500), clutter=Number(0,300,300), camera=Number(1,100,75);
     private bool changing, operationRunning;
     private bool checkingUpdates;
     private string releaseUrl;
@@ -35,10 +35,11 @@ internal sealed class ToolkitForm : Form {
         ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        if(args.Length>0&&args[0]=="--finish-toolkit-uninstall"){ToolkitUninstall.Finish(args);return;}
         if(args.Length>0&&args[0]=="--apply-toolkit-update"){ToolkitSelfUpdate.Apply(args);return;}
         if(args.Length==2&&args[0]=="--clean-toolkit-update")
             Task.Run(()=>ToolkitSelfUpdate.Clean(args[1]));
-        ToolkitLog.Write("toolkit","Started Toolkit v"+ToolkitPackages.Version+".");
+        ToolkitLog.Write("toolkit","Started Launcher v"+ToolkitPackages.Version+".");
         string error;
         try {
             if (EvergreenWebView.EnsureInstalled()) {
@@ -63,7 +64,7 @@ internal sealed class ToolkitForm : Form {
     }
 
     private ToolkitForm() {
-        Text="Twilight Hammer Toolkit v"+ToolkitPackages.Version;
+        Text="Twilight Hammer Launcher v"+ToolkitPackages.Version;
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Font=new Font("Segoe UI",10F);
         StartPosition=FormStartPosition.CenterScreen;
@@ -87,7 +88,7 @@ internal sealed class ToolkitForm : Form {
         header.Controls.Add(crest,0,0);
         var brand=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,Padding=new Padding(0,16,0,0),Margin=Padding.Empty};
         var title=Row();title.Padding=Padding.Empty;title.WrapContents=false;
-        var heading=LabelText("Twilight Hammer Toolkit",Ink);
+        var heading=LabelText("Twilight Hammer Launcher",Ink);
         heading.Font=new Font(Font.FontFamily,15,FontStyle.Bold);heading.Margin=Padding.Empty;
         var version=LabelText("v"+ToolkitPackages.Version,Muted);version.Font=new Font(Font.FontFamily,8);version.Margin=new Padding(7,6,0,0);
         version.BackColor=Card;
@@ -133,7 +134,7 @@ internal sealed class ToolkitForm : Form {
         tools.Visible=false;
         path.Controls.Add(tools,3,0);
         var settings=ButtonText("⚙",()=>tools.Visible=!tools.Visible);
-        settings.AccessibleName="Toolkit settings";
+        settings.AccessibleName="Launcher settings";
         path.Controls.Add(settings,4,0);
         shell.Controls.Add(path,0,1);
 
@@ -145,7 +146,7 @@ internal sealed class ToolkitForm : Form {
         status.AutoSize=true;status.ForeColor=Muted;status.Anchor=AnchorStyles.Left;status.Margin=new Padding(0,3,8,3);
         status.MaximumSize=new Size(360,0);status.Text="0 optional components selected";
         footer.Controls.Add(status,0,0);
-        toolkitUpdate=Link("Toolkit update ↗",()=>Open(releaseUrl));toolkitUpdate.Visible=false;
+        toolkitUpdate=Link("Launcher update ↗",()=>Open(releaseUrl));toolkitUpdate.Visible=false;
         footer.Controls.Add(toolkitUpdate,1,0);
         install=ButtonText("Install selected",async()=>await Apply());
         install.BackColor=Gold;install.ForeColor=Color.FromArgb(50,32,22);install.Padding=new Padding(12,4,12,4);
@@ -359,10 +360,10 @@ internal sealed class ToolkitForm : Form {
             string detail=package.Name=="TWThreat"?"Threat meter":package.Name=="BigWigs"?"prodigeomix":
                 package.Name=="Chronicle Sidekick"?"Windows app":
                 package.Name=="UnitXP_SP3"?"brues-code":null;
-            var row=new RoundedTable{ColumnCount=2,RowCount=featured?2:1,Dock=DockStyle.Fill,
+            var row=new RoundedTable{ColumnCount=1,RowCount=featured?2:1,Dock=DockStyle.Fill,
                 Height=featured?54:30,Margin=featured?new Padding(2,2,2,0):Padding.Empty,Padding=featured?new Padding(4,4,4,3):Padding.Empty,
                 BackColor=Surface,Stroke=featured?Line:Color.Empty,Radius=featured?7:0};
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,22));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             row.RowStyles.Add(new RowStyle(SizeType.Absolute,featured?24:30));
             if(featured)row.RowStyles.Add(new RowStyle(SizeType.Percent,100));
             if(!featured)row.Paint+=delegate(object sender,PaintEventArgs args) {
@@ -374,9 +375,6 @@ internal sealed class ToolkitForm : Form {
                 row.Controls.Add(caption,0,1);
             }
             row.Controls.Add(check,0,0);
-            var info=new InfoMarker {Anchor=AnchorStyles.None,ForeColor=Muted,AccessibleName=package.Name+" information"};
-            hints.SetToolTip(info,package.Help);
-            row.Controls.Add(info,1,0);
             panel.Controls.Add(row,index%columns,1+index/columns);
             index++;
         }
@@ -427,7 +425,7 @@ internal sealed class ToolkitForm : Form {
         title.Font=new Font(Font.FontFamily,14,FontStyle.Bold);
         content.Controls.Add(title);
         content.Controls.Add(LabelText("Open Protection History, find the entry, and compare the detected file and publisher with the upstream release. Report a suspected false positive to the publisher or Microsoft.",Ink));
-        content.Controls.Add(LabelText("Toolkit leaves your antivirus settings alone. If a blocked download prevents setup, rerun with that component unchecked.",Muted));
+        content.Controls.Add(LabelText("Launcher leaves your antivirus settings alone. If a blocked download prevents setup, rerun with that component unchecked.",Muted));
         var actions=Row();
         actions.Controls.Add(ButtonText("Open Windows Security ↗",()=>Open("windowsdefender:")));
         actions.Controls.Add(ButtonText("Virus & threat protection ↗",()=>Open("windowsdefender://threat/")));
@@ -448,7 +446,7 @@ internal sealed class ToolkitForm : Form {
             };
             foreach(string name in explicitlySelected)visit(packages[name]);
             foreach(var pick in picks) {
-                if(required.Contains(pick.Key)){pick.Value.Checked=true;pick.Value.Enabled=false;}
+                if(required.Contains(pick.Key)&&!explicitlySelected.Contains(pick.Key)){pick.Value.Checked=true;pick.Value.Enabled=false;}
                 else if(!pick.Value.Enabled){pick.Value.Enabled=true;pick.Value.Checked=explicitlySelected.Contains(pick.Key);}
             }
             status.Text=picks.Count(p=>p.Value.Checked)+(auction.SelectedIndex>0?1:0)+" optional components selected.";
@@ -462,7 +460,9 @@ internal sealed class ToolkitForm : Form {
         visit=p=>{
             if(!visited.Add(p))return;
             foreach(string name in p.Requires)visit(packages[name]);
-            if(includeInstalledDependencies||p.Group=="Auction House"||explicitlySelected.Contains(p.Name)||!ToolkitInstall.DependencyPresent(folder,p))
+            if(includeInstalledDependencies||p.Group=="Auction House"||explicitlySelected.Contains(p.Name)||
+               p.Requires.Any(name=>explicitlySelected.Contains(name)&&packages[name].Requires.Contains(p.Name))||
+               !ToolkitInstall.DependencyPresent(folder,p))
                 planned.Add(p);
         };
         foreach(var picked in picks.Where(pair=>pair.Value.Checked))visit(packages[picked.Key]);
@@ -572,15 +572,6 @@ internal sealed class ToolkitForm : Form {
     private static LinkLabel Link(string text,Action action) {
         var link=new LinkLabel{Text=text,AutoSize=true,LinkColor=Gold,ActiveLinkColor=Color.White,VisitedLinkColor=Gold,Margin=new Padding(7,10,7,3)};
         link.LinkClicked+=delegate {action();};return link;
-    }
-    private sealed class InfoMarker : Control {
-        internal InfoMarker(){Size=new Size(16,16);SetStyle(ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer,true);}
-        protected override void OnPaint(PaintEventArgs e) {
-            e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
-            using(var pen=new Pen(ForeColor))e.Graphics.DrawEllipse(pen,1,1,13,13);
-            using(var font=new Font("Segoe UI",7,FontStyle.Bold))
-                TextRenderer.DrawText(e.Graphics,"i",font,new Rectangle(0,0,16,15),ForeColor,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding);
-        }
     }
     private sealed class ToolkitButton : Button {
         private bool hover,pressed;
@@ -703,6 +694,6 @@ internal sealed class ToolkitForm : Form {
     private static void Open(string url) {
         if(String.IsNullOrEmpty(url))return;
         try {Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}
-        catch(Exception error){MessageBox.Show(error.Message,"Twilight Hammer Toolkit");}
+        catch(Exception error){MessageBox.Show(error.Message,"Twilight Hammer Launcher");}
     }
 }
