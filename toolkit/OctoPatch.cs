@@ -41,9 +41,9 @@ internal static class OctoPatch {
         catch(IOException) {cancellation.ThrowIfCancellationRequested();throw;}
         finally {cancellation=CancellationToken.None;verificationProgress=null;}
     }
-    internal static OctoPatchInfo ApplyDetailed(string game,Action<string,long,long> progress,CancellationToken token) {
+    internal static OctoPatchInfo ApplyDetailed(string game,Action<string,long,long> progress,CancellationToken token,Action<CancellationToken> waitForResume=null) {
         cancellation=token;
-        try {token.ThrowIfCancellationRequested();return Apply(game,progress);}
+        try {token.ThrowIfCancellationRequested();return Apply(game,progress,waitForResume);}
         catch(WebException) {cancellation.ThrowIfCancellationRequested();throw;}
         catch(IOException) {cancellation.ThrowIfCancellationRequested();throw;}
         finally {cancellation=CancellationToken.None;}
@@ -205,14 +205,14 @@ internal static class OctoPatch {
         return new FileStream(lockFile,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
     }
 
-    internal static OctoPatchInfo Apply(string game,Action<string,long,long> progress) {
+    internal static OctoPatchInfo Apply(string game,Action<string,long,long> progress,Action<CancellationToken> waitForResume=null) {
         ToolkitInstall.EnsureClosed();
         string state=ToolkitPackages.SafePath(game,StateFile);
         ToolkitInstall.CheckForLinks(game,state);
         using(OpenPatchLock(game)) {
             progress("Checking for game updates…",0,0);
             var next=DownloadTorrent();
-            return ApplyCore(game,state,progress,next,(start,bytes,token)=>DownloadBatch(next,start,bytes,token),
+            return ApplyCore(game,state,progress,next,(start,bytes,token)=>{if(waitForResume!=null)waitForResume(token);DownloadBatch(next,start,bytes,token);},
                 cancellation,ToolkitInstall.EnsureClosed);
         }
     }

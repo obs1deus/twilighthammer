@@ -27,8 +27,8 @@ internal sealed class Release {
     internal string Version, Url, File, Notes, Digest = "", ArchiveTag = "";
 }
 internal static class ToolkitPackages {
-    internal const string GitHub = "https://github.com/obs1deus/twilighthammertoolkit";
-    internal const string Version = "0.1.62";
+    internal const string GitHub = "https://github.com/obs1deus/twilighthammer";
+    internal const string Version = "1.0.0";
     internal static readonly Package[] Recommended = {
         new Package("Interact","Client tools & compatibility","lookino/Interact",@"^Interact\.zip$","game","Adds an interact key for nearby NPCs, objects, gathering nodes and loot. Includes its key-binding addon.","VanillaFixes","Interact Addon"),
         new Package("Interact Addon","Raid & character addons","lookino/Interact",@"^Interact\.zip$","Interact","Key bindings and configuration for the Interact client plugin.","Interact"),
@@ -77,7 +77,7 @@ internal static class ToolkitPackages {
         new Package("OctoAuctionator","Auction House","octo:John-The-Baptist/OctoAuctionator",null,"OctoAuctionator","Auctionator’s Buy, Sell, and More tabs for OctoWoW.")
     };
     internal static readonly Package[] Catalog = Recommended.Concat(ImportedCatalog.Packages).ToArray();
-    internal static readonly Package Self = new Package("Launcher","","obs1deus/twilighthammertoolkit",@"^TwilightHammer(?:Launcher|Toolkit)\.exe$","","");
+    internal static readonly Package Self = new Package("Launcher","","obs1deus/twilighthammer",@"^TwilightHammer(?:Launcher|Toolkit)\.exe$","","");
     private static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
     private static readonly HashSet<string> AddonExtensions = new HashSet<string>(".toc .lua .xml .blp .tga .jpg .jpeg .png .wav .ogg .mp3 .ttf .otf .txt .md .gif .dds".Split(' '),StringComparer.OrdinalIgnoreCase);
 
@@ -136,6 +136,9 @@ internal static class ToolkitPackages {
         throw new IOException("Too many download redirects.");
     }
     internal static string[] StageRepository(string link,string stage) {
+        return StageRepositoryWithProgress(link,stage,null);
+    }
+    internal static string[] StageRepositoryWithProgress(string link,string stage,Action<long,long> progress) {
         Uri repository;
         if(link.Length>500||!Uri.TryCreate(link.Trim(),UriKind.Absolute,out repository)||repository.Scheme!="https"||
            repository.UserInfo.Length!=0||repository.Query.Length!=0||repository.Fragment.Length!=0)
@@ -160,11 +163,118 @@ internal static class ToolkitPackages {
             if(String.IsNullOrEmpty(branch))throw new IOException("The repository did not return a default branch.");
             url=api+"/archive/"+Uri.EscapeDataString(branch)+".zip";
         }
-        var bytes=Download(url,130*1024*1024,"",server);
+        var bytes=Download(url,130*1024*1024,"",server,progress);
         StageArchive(bytes,stage,false,true);
         string addons=Path.Combine(stage,"Interface","AddOns");
         if(!Directory.Exists(addons))throw new IOException("No installable WoW addons were found.");
         return Directory.GetDirectories(addons).Select(Path.GetFileName).OrderBy(name=>name,StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+    internal const int AddonZipLimit = 20;
+    internal static string[] StageAddonZips(string[] paths,string stage) {
+        if(paths.Length==0||paths.Length>AddonZipLimit)
+            throw new IOException("Choose between 1 and "+AddonZipLimit+" addon ZIP files.");
+        var addons=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long archiveBytes=0,extractedBytes=0;
+        int entryCount=0;
+        var buffer=new byte[65536];
+        foreach(string path in paths) {
+            string name=Path.GetFileName(path);
+            if(!String.Equals(Path.GetExtension(path),".zip",StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Choose addon archives ending in .zip.");
+            try {
+                using(var file=File.OpenRead(path)) {
+                    if(file.Length>130L*1024*1024-archiveBytes)
+                        throw new IOException("The selected archives exceed the combined 130 MB compressed size limit.");
+                    archiveBytes+=file.Length;
+                    using(var zip=new ZipArchive(file,ZipArchiveMode.Read)) {
+                        if(zip.Entries.Count>12000-entryCount)throw new IOException("The selected archives have too many entries.");
+                        entryCount+=zip.Entries.Count;
+                        var files=AddonArchiveFiles(zip);
+                        var roots=AddonArchiveRoots(files.Keys,addons);
+                        foreach(var pair in files) {
+                            string root=AddonArchiveRoot(ArchiveParent(pair.Key),roots);
+                            if(root==null)continue;
+                            var entry=pair.Value;
+                            if(entry.Length>300L*1024*1024-extractedBytes)
+                                throw new IOException("The selected addons exceed the combined 300 MB extracted size limit.");
+                            extractedBytes+=entry.Length;
+                            string destination=SafePath(stage,Path.Combine("Interface","AddOns",roots[root],
+                                pair.Key.Substring(root.Length==0?0:root.Length+1)));
+                            ExtractAddonFile(entry,destination,buffer);
+                        }
+                    }
+                }
+            } catch(InvalidDataException error) {
+                throw new IOException(name+": The ZIP archive is damaged or uses an unsupported format.",error);
+            } catch(IOException error) {
+                throw new IOException(name+": "+error.Message,error);
+            }
+        }
+        return addons.OrderBy(name=>name,StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+    private static Dictionary<string,ZipArchiveEntry> AddonArchiveFiles(ZipArchive zip) {
+        var files=new Dictionary<string,ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach(var entry in zip.Entries) {
+            string relative=entry.FullName.Replace('\\','/');
+            bool directory=relative.EndsWith("/",StringComparison.Ordinal);
+            var parts=(directory?relative.Substring(0,relative.Length-1):relative).Split('/');
+            if(parts.Any(part=>!ValidAddonArchivePart(part)))
+                throw new IOException("The archive contains an invalid Windows file name.");
+            if(((entry.ExternalAttributes>>16)&0xf000)==0xa000||(entry.ExternalAttributes&(int)FileAttributes.ReparsePoint)!=0)
+                throw new IOException("Linked files and folders cannot be imported.");
+            if(directory||parts.Any(part=>part.StartsWith(".",StringComparison.Ordinal)||part.Equals("__MACOSX",StringComparison.OrdinalIgnoreCase))||
+                !AddonExtensions.Contains(Path.GetExtension(relative)))continue;
+            if(files.ContainsKey(relative))throw new IOException("The archive contains duplicate files.");
+            if(relative.EndsWith(".toc",StringComparison.OrdinalIgnoreCase)&&entry.Length>1024*1024)
+                throw new IOException("An addon manifest exceeds the 1 MB size limit.");
+            files.Add(relative,entry);
+        }
+        return files;
+    }
+    private static Dictionary<string,string> AddonArchiveRoots(IEnumerable<string> paths,HashSet<string> addons) {
+        var roots=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        var manifests=paths.Where(path=>path.EndsWith(".toc",StringComparison.OrdinalIgnoreCase))
+            .GroupBy(ArchiveParent,StringComparer.OrdinalIgnoreCase).OrderBy(group=>group.Key.Length);
+        foreach(var group in manifests) {
+            if(AddonArchiveRoot(group.Key,roots)!=null)continue;
+            string[] names=group.Select(Path.GetFileNameWithoutExtension).ToArray();
+            string folder=Path.GetFileName(group.Key);
+            string addon=names.FirstOrDefault(value=>value.Equals(folder,StringComparison.OrdinalIgnoreCase));
+            if(addon==null&&names.Length==1)addon=names[0];
+            if(addon==null)throw new IOException("Put each addon and its .toc file in its own folder.");
+            if(!ValidAddonArchivePart(addon))throw new IOException("An addon manifest has an invalid folder name.");
+            if(addon.Equals("TwilightHammerSync",StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Install Twilight Hammer Sync from its launcher entry.");
+            if(!addons.Add(addon))throw new IOException("More than one folder would install as "+addon+".");
+            roots.Add(group.Key,addon);
+        }
+        if(roots.Count==0)throw new IOException("No WoW addon manifest (.toc) was found.");
+        return roots;
+    }
+    private static void ExtractAddonFile(ZipArchiveEntry entry,string destination,byte[] buffer) {
+        Directory.CreateDirectory(Path.GetDirectoryName(destination));
+        using(var input=entry.Open())
+        using(var output=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+            long remaining=entry.Length;
+            int read;
+            while((read=input.Read(buffer,0,buffer.Length))!=0) {
+                if(read>remaining)throw new IOException("An archive entry exceeds its declared size.");
+                output.Write(buffer,0,read);
+                remaining-=read;
+            }
+            if(remaining!=0)throw new IOException("An archive entry is incomplete.");
+        }
+    }
+    private static string ArchiveParent(string path) {
+        int separator=path.LastIndexOf('/');
+        return separator<0?"":path.Substring(0,separator);
+    }
+    private static string AddonArchiveRoot(string folder,Dictionary<string,string> roots) {
+        while(!roots.ContainsKey(folder)) {
+            if(folder.Length==0)return null;
+            folder=ArchiveParent(folder);
+        }
+        return folder;
     }
     internal static Release Resolve(Package package) {
         if(DxvkSettings.IsVariant(package.Name))return DxvkSettings.Resolve(package.Name);
@@ -206,8 +316,15 @@ internal static class ToolkitPackages {
     internal static string Hash(byte[] data) {
         using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(data)).Replace("-","").ToLowerInvariant();
     }
+    internal static string HashFile(string path) {
+        using(var input=File.OpenRead(path))
+        using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(input)).Replace("-","").ToLowerInvariant();
+    }
     internal static void Stage(Package package,Release release,string stage) {
-        byte[] bytes=Download(release.Url,130*1024*1024,release.ArchiveTag);
+        StageWithProgress(package,release,stage,null);
+    }
+    internal static void StageWithProgress(Package package,Release release,string stage,Action<long,long> progress) {
+        byte[] bytes=Download(release.Url,130*1024*1024,release.ArchiveTag,progress:progress);
         if(release.Digest.StartsWith("sha256:",StringComparison.OrdinalIgnoreCase) &&
            !Hash(bytes).Equals(release.Digest.Substring(7),StringComparison.OrdinalIgnoreCase))
             throw new IOException("Upstream checksum did not match.");
@@ -257,9 +374,7 @@ internal static class ToolkitPackages {
                     }
                 }
                 if(destination==null)continue;
-                if(repository&&(entry.FullName.Contains("\\")||entry.FullName.Split('/').Any(part=>
-                    part.Length==0||part.TrimEnd(' ','.')!=part||part.IndexOfAny(Path.GetInvalidFileNameChars())>=0||
-                    Regex.IsMatch(part,@"^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)",RegexOptions.IgnoreCase))))
+                if(repository&&(entry.FullName.Contains("\\")||entry.FullName.Split('/').Any(part=>!ValidAddonArchivePart(part))))
                     throw new IOException("The addon archive contains an invalid Windows file name.");
                 if(repository&&File.Exists(SafePath(stage,destination)))throw new IOException("The addon archive contains duplicate files.");
                 size+=entry.Length;
@@ -271,6 +386,10 @@ internal static class ToolkitPackages {
                 }
             }
         }
+    }
+    private static bool ValidAddonArchivePart(string part) {
+        return part.Length!=0&&part.TrimEnd(' ','.')==part&&part.IndexOfAny(Path.GetInvalidFileNameChars())<0&&
+            !Regex.IsMatch(part,@"^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)",RegexOptions.IgnoreCase);
     }
     internal static string SafePath(string root,string relative) {
         if(Path.IsPathRooted(relative)||relative.Contains(":"))throw new IOException("Invalid package path.");

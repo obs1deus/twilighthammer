@@ -8,6 +8,9 @@ internal sealed class MpqImport {
     internal string Source;
     internal string Name;
     internal string CatalogId;
+    internal MpqDownloadAsset Download;
+    internal string DownloadSha256, PreviousSha256;
+    internal bool Enabled=true;
 }
 
 internal sealed class MpqPatchState {
@@ -124,17 +127,28 @@ internal static class MpqPatches {
     }
 
     internal static MpqImport PlanCatalog(string game,MpqCatalogEntry entry,string path) {
-        string source=Path.GetFullPath(path);
+        CheckCatalogSlot(game,entry);
+        return new MpqImport{Source=CatalogSource(entry,path),Name=entry.Slot,CatalogId=entry.Id};
+    }
+
+    internal static void CheckCatalogSlot(string game,MpqCatalogEntry entry,bool? replaceEnabled=null) {
         string data=DataFolder(game);
         string target=ToolkitPackages.SafePath(data,entry.Slot);
         string disabled=target+DisabledSuffix;
-        if(!IsCustomName(entry.Slot)||File.Exists(target)||Directory.Exists(target)||File.Exists(disabled)||Directory.Exists(disabled))
-            throw new IOException(entry.Slot+" is already in use. Manage the existing file in Audio & Visual before importing this mod.");
+        ToolkitInstall.CheckForLinks(game,target);
+        ToolkitInstall.CheckForLinks(game,disabled);
+        if(!IsCustomName(entry.Slot)||Directory.Exists(target)||Directory.Exists(disabled)||
+            File.Exists(target)!=(replaceEnabled==true)||File.Exists(disabled)!=(replaceEnabled==false))
+            throw new IOException(entry.Slot+" is already in use or has changed. Manage the existing file in Mods before installing this mod.");
         if(entry.Id=="reforged-c")CheckCreatureSlot(data);
+    }
+
+    internal static string CatalogSource(MpqCatalogEntry entry,string path) {
+        string source=Path.GetFullPath(path);
         if(entry.Group=="reforged"&&!Path.GetFileName(source).Equals("patch-"+entry.Id.Last()+".mpq",StringComparison.OrdinalIgnoreCase))
             throw new IOException("Choose the Project Reforged Patch "+Char.ToUpperInvariant(entry.Id.Last())+" archive for this mod.");
         CheckSource(source);
-        return new MpqImport{Source=source,Name=entry.Slot,CatalogId=entry.Id};
+        return source;
     }
 
     private static void CheckCreatureSlot(string data) {
@@ -147,6 +161,14 @@ internal static class MpqPatches {
         using(OctoPatch.OpenPatchLock(game))InstallPatches(game,imports,verifyGameClosed??ToolkitInstall.EnsureClosed);
     }
 
+    private static bool IsPrivateDownload(string game,string path) {
+        string folder=Path.GetDirectoryName(path),name=Path.GetFileName(folder);
+        const string prefix="mpq-download-";
+        Guid id;
+        return name.StartsWith(prefix,StringComparison.Ordinal)&&Guid.TryParseExact(name.Substring(prefix.Length),"N",out id)&&
+            Path.GetDirectoryName(folder).Equals(ToolkitPackages.SafePath(game,".twilight-toolkit"),StringComparison.OrdinalIgnoreCase);
+    }
+
     private static void InstallPatches(string game,MpqImport[] imports,Action ensureClosed) {
         ensureClosed();
         string data=DataFolder(game);
@@ -157,26 +179,49 @@ internal static class MpqPatches {
         try {
             foreach(var item in imports) {
                 string file=ToolkitPackages.SafePath(stage,item.Name);
-                using(var input=File.OpenRead(item.Source))
-                using(var output=new FileStream(file,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
-                    CheckHeader(input,Path.GetFileName(item.Source));
-                    input.CopyTo(output);
+                if(item.Download!=null&&IsPrivateDownload(game,item.Source)) {
+                    ToolkitInstall.CheckForLinks(game,item.Source);
+                    CheckSource(item.Source);
+                    File.Move(item.Source,file);
+                } else {
+                    using(var input=File.OpenRead(item.Source))
+                    using(var output=new FileStream(file,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                        CheckHeader(input,Path.GetFileName(item.Source));
+                        input.CopyTo(output);
+                    }
                 }
+                if(item.Download!=null&&ToolkitPackages.HashFile(file)!=item.DownloadSha256)
+                    throw new IOException(item.Name+" changed after downloading. No patch was installed.");
             }
             ensureClosed();
+            var targets=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
             foreach(var item in imports) {
-                if(item.CatalogId=="reforged-c")CheckCreatureSlot(data);
-                string target=ToolkitPackages.SafePath(data,item.Name);
-                ToolkitInstall.CheckForLinks(game,target);
-                string disabled=target+DisabledSuffix;
-                ToolkitInstall.CheckForLinks(game,disabled);
-                if(File.Exists(disabled)||Directory.Exists(disabled))
-                    throw new IOException(item.Name+" already has a disabled copy in the Data folder.");
-                File.Move(Path.Combine(stage,item.Name),target);
-                changes.Add(new KeyValuePair<string,string>(target,null));
+                string active=ToolkitPackages.SafePath(data,item.Name),disabled=active+DisabledSuffix;
+                string target=item.Enabled?active:disabled;
+                if(item.CatalogId!=null) {
+                    CheckCatalogSlot(game,MpqDiscovery.Find(item.CatalogId),item.PreviousSha256==null?(bool?)null:item.Enabled);
+                    if(item.PreviousSha256!=null)MpqDiscovery.VerifyPreviousDownload(game,item,target);
+                } else {
+                    ToolkitInstall.CheckForLinks(game,active);
+                    ToolkitInstall.CheckForLinks(game,disabled);
+                    if(File.Exists(disabled)||Directory.Exists(disabled))
+                        throw new IOException(item.Name+" already has a disabled copy in the Data folder.");
+                }
+                targets.Add(item.Name,target);
+            }
+            foreach(var item in imports) {
+                string target=targets[item.Name],file=Path.Combine(stage,item.Name);
+                if(item.PreviousSha256!=null) {
+                    string backup=ToolkitPackages.SafePath(game,Path.Combine(".twilight-toolkit","backups",Path.GetFileName(stage),"Data",Path.GetFileName(target)));
+                    ToolkitInstall.CheckForLinks(game,backup);
+                    ToolkitInstall.Replace(file,target,backup,changes,consumeSource:true);
+                } else {
+                    File.Move(file,target);
+                    changes.Add(new KeyValuePair<string,string>(target,null));
+                }
                 if(item.CatalogId!=null)MpqDiscovery.Record(game,stage,item,target,changes);
             }
-            ToolkitHistory.Record(game,"Import MPQ patches",changes);
+            ToolkitHistory.Record(game,imports.Any(item=>item.PreviousSha256!=null)?"Update MPQ patches":"Import MPQ patches",changes);
         } catch {
             ToolkitInstall.Restore(changes);
             throw;

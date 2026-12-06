@@ -187,20 +187,62 @@ internal static class ToolkitInstall {
         foreach(string addon in addons)
             repositories[addon]=new RepositoryAddon{Source=source,Fingerprint=RepositoryFingerprint(stage,addon)};
         SaveRepositories(stage,repositories);
-        string backup=Path.Combine(game,".twilight-toolkit","backups","repository-"+Guid.NewGuid().ToString("N"));
+        InstallStagedAddons(game,stage,addons,"Git addons: ","repository",new[]{RepositoryState(stage)});
+    }
+    internal static void InstallAddonZips(string game,string stage,string[] addons) {
+        using(OctoPatch.OpenPatchLock(game)) {
+            CheckForLinks(game,RepositoryState(game));
+            CheckForLinks(game,State(game));
+            var repositories=Repositories(game);
+            var recorded=Installed(game);
+            var metadata=new List<string>();
+            bool changedRepositories=false,changedVersions=false;
+            foreach(string name in addons) {
+                RepositoryAddon repository;
+                repositories.TryGetValue(name,out repository);
+                var package=ToolkitPackages.Catalog.FirstOrDefault(p=>p.Folder.Equals(name,StringComparison.OrdinalIgnoreCase));
+                bool tracked=package!=null&&recorded.ContainsKey(package.Name);
+                if(repository==null&&!tracked)continue;
+                string fingerprint=RepositoryFingerprint(stage,name);
+                if(repository!=null) {
+                    // Retain the chosen Git source and compare it against the newly imported files.
+                    repository.Fingerprint=fingerprint;
+                    changedRepositories=true;
+                }
+                if(tracked) {
+                    recorded[package.Name]=fingerprint;
+                    changedVersions=true;
+                }
+            }
+            if(changedRepositories) {
+                SaveRepositories(stage,repositories);
+                metadata.Add(RepositoryState(stage));
+            }
+            if(changedVersions) {
+                ToolkitPackages.Save(stage,Path.Combine(".twilight-toolkit","versions.txt"),
+                    Encoding.UTF8.GetBytes(String.Join(Environment.NewLine,recorded.Select(pair=>pair.Key+"\t"+pair.Value))));
+                metadata.Add(State(stage));
+            }
+            InstallStagedAddons(game,stage,addons,"ZIP addons: ","addon-zip",metadata);
+        }
+    }
+    private static void InstallStagedAddons(string game,string stage,string[] addons,string title,string backupKind,IEnumerable<string> metadata) {
+        string backup=ToolkitPackages.SafePath(game,Path.Combine(".twilight-toolkit","backups",backupKind+"-"+Guid.NewGuid().ToString("N")));
         var files=addons.SelectMany(addon=>Directory.EnumerateFiles(
                 ToolkitPackages.SafePath(stage,Path.Combine("Interface","AddOns",addon)),"*",SearchOption.AllDirectories))
-            .Concat(new[]{RepositoryState(stage)})
+            .Concat(metadata)
             .Select(file=>new {Source=file,Relative=file.Substring(stage.Length+1)}).ToArray();
         foreach(var file in files) {
-            CheckForLinks(game,ToolkitPackages.SafePath(game,file.Relative));
+            string destination=ToolkitPackages.SafePath(game,file.Relative);
+            CheckForLinks(game,destination);
             CheckForLinks(game,ToolkitPackages.SafePath(backup,file.Relative));
+            if(Directory.Exists(destination))throw new IOException("An existing folder prevents replacing "+file.Relative+".");
         }
         var changes=new List<KeyValuePair<string,string>>();
         try {
             foreach(var file in files)
                 Replace(file.Source,ToolkitPackages.SafePath(game,file.Relative),ToolkitPackages.SafePath(backup,file.Relative),changes);
-            ToolkitHistory.Record(game,"Git addons: "+String.Join(", ",addons),changes);
+            ToolkitHistory.Record(game,title+String.Join(", ",addons),changes);
         } catch {
             Restore(changes);
             throw;
@@ -214,7 +256,7 @@ internal static class ToolkitInstall {
         string folder=ToolkitPackages.SafePath(stage,Path.Combine("Interface","AddOns",addon));
         return ToolkitPackages.Hash(Encoding.UTF8.GetBytes(String.Join("\n",Directory.GetFiles(folder,"*",SearchOption.AllDirectories)
             .OrderBy(file=>file,StringComparer.OrdinalIgnoreCase)
-            .Select(file=>file.Substring(folder.Length+1)+":"+ToolkitPackages.Hash(File.ReadAllBytes(file))))));
+            .Select(file=>file.Substring(folder.Length+1)+":"+ToolkitPackages.HashFile(file)))));
     }
     internal static void CheckForLinks(string game,string path) {
         string root=Path.GetFullPath(game).TrimEnd(Path.DirectorySeparatorChar);
@@ -227,6 +269,11 @@ internal static class ToolkitInstall {
         }
     }
     internal static void Run(string game,string edition,Package[] packages,ClientTweaks tweaks,Action<string> progress,Action verifyGameClosed=null) {
+        RunWithModDownloads(game,edition,packages,tweaks,progress,null,verifyGameClosed);
+    }
+    internal static void RunWithModDownloads(string game,string edition,Package[] packages,ClientTweaks tweaks,Action<string> progress,
+        Action<string,long,long,string> reportDownload,Action verifyGameClosed=null,Action beforeCommit=null) {
+        if(edition!="Skip Sync"&&edition!="Auction Only")throw new IOException("Choose Auction Only or Skip Sync.");
         Action checkClosed=verifyGameClosed??EnsureClosed;
         bool requiresClose=RequiresClosedGame(edition,packages,tweaks);
         if(requiresClose)checkClosed();
@@ -241,17 +288,32 @@ internal static class ToolkitInstall {
         bool installsLogin=packages.Any(package=>package.Name=="Auto Login");
         FileStream gameLock=null;
         try {
-            if(rendererChanges||installsLogin||tweaks.LoginChange||tweaks.Enabled||packages.Any(package=>package.Folder=="Data"))gameLock=OctoPatch.OpenPatchLock(game);
-            tweaks.Stage(game,stage);
+            bool lockGame=rendererChanges||installsLogin||tweaks.LoginChange||tweaks.Enabled||packages.Any(package=>package.Folder=="Data");
+            if(beforeCommit==null) {
+                if(lockGame)gameLock=OctoPatch.OpenPatchLock(game);
+                tweaks.Stage(game,stage);
+            }
             foreach(var package in packages) {
                 progress("Downloading "+package.Name+"…");
+                string view=package.Folder=="Data"?"discover":package.Folder=="game"||package.Folder=="sidekick"?"client":"components";
+                Action<long,long> transfer=reportDownload==null||view==null?null:
+                    (Action<long,long>)((done,total)=>reportDownload(package.Name,done,total,view));
                 try {
+                    if(transfer!=null)transfer(0,0);
                     var release=ToolkitPackages.Resolve(package);
-                    ToolkitPackages.Stage(package,release,stage);
+                    ToolkitPackages.StageWithProgress(package,release,stage,transfer);
                     installed[package.Name]=release.Version;
                 } catch(Exception error) {
                     throw new IOException(package.Name+": "+error.Message,error);
+                } finally {
+                    if(transfer!=null)reportDownload(null,0,0,null);
                 }
+            }
+            if(beforeCommit!=null) {
+                beforeCommit();
+                if(requiresClose)checkClosed();
+                if(lockGame)gameLock=OctoPatch.OpenPatchLock(game);
+                tweaks.Stage(game,stage);
             }
             if(installsLogin) {
                 ClientMods.PrepareLoginClient(game,stage);
@@ -333,9 +395,8 @@ internal static class ToolkitInstall {
                 }
             }
             if(edition!="Skip Sync") {
-                string name=edition=="Auction Only"?"auction":edition=="Bank and Guild Sync"?"bank":"guild";
                 string setup=Path.Combine(work,"TwilightSyncSetup.exe");
-                using(var resource=Assembly.GetExecutingAssembly().GetManifestResourceStream(name+".exe"))
+                using(var resource=Assembly.GetExecutingAssembly().GetManifestResourceStream("auction.exe"))
                 using(var output=File.Create(setup))resource.CopyTo(output);
                 using(var child=Process.Start(new ProcessStartInfo(setup,"--install \""+game+"\"") {WorkingDirectory=game,UseShellExecute=false})) {
                     child.WaitForExit();

@@ -7,7 +7,7 @@ $out=(New-Item -ItemType Directory -Path $OutputDirectory -Force).FullName
 $stage=Join-Path $out 'build'
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
 $common=@('/nologo','/target:winexe','/optimize+','/reference:System.Web.Extensions.dll','/reference:Microsoft.CSharp.dll','/reference:System.Security.dll')
-foreach($edition in @('guild','auction','bank')){
+foreach($edition in @('auction')){
     $addon=(New-Item -ItemType Directory -Path (Join-Path $stage $edition) -Force).FullName
     Copy-Item (Join-Path $sync 'addon\*') -Destination $addon -Force
     $mode=if($edition -eq 'auction'){'auctions'}else{$edition}
@@ -44,13 +44,13 @@ $options+="/resource:$(Join-Path $PSScriptRoot 'LauncherLocales.js'),LauncherLoc
 $options+="/resource:$(Join-Path $PSScriptRoot 'UltrawideLogin.xml'),UltrawideLogin.xml"
 $options+="/resource:$(Join-Path $PSScriptRoot 'licenses\vanilla-tweaks-MIT.txt'),vanilla-tweaks-MIT.txt"
 foreach($asset in @('LauncherHero.jpg','LauncherHorde.jpg','LauncherOcto.jpg','LauncherYshaarj.jpg','LauncherCthun.jpg',
-    'LauncherNzoth.jpg','LauncherTurtle.jpg','LauncherHammers.png','OctoWoWLogo.webp')){
+    'LauncherNzoth.jpg','LauncherTurtle.jpg','LauncherHammers.png','OctoWoWLogo.webp','CommunityChronicle.webp','CommunityLootline.svg','CommunityOctoBot.png')){
     $options+="/resource:$(Join-Path $PSScriptRoot $asset),$asset"
 }
 Get-ChildItem (Join-Path $PSScriptRoot 'Icons') -Filter '*.jpg' -File | ForEach-Object {
     $options+="/resource:$($_.FullName),icons.$($_.Name)"
 }
-$options+=@('guild.exe','auction.exe','bank.exe') | ForEach-Object {"/resource:$(Join-Path $stage $_),$_"}
+$options+=@('auction.exe') | ForEach-Object {"/resource:$(Join-Path $stage $_),$_"}
 $source=Get-ChildItem $PSScriptRoot -Filter '*.cs' -File | Select-Object -ExpandProperty FullName
 $version=[regex]::Match([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ToolkitPackages.cs')),'const string Version = "([0-9]+\.[0-9]+\.[0-9]+)"').Groups[1].Value
 if(!$version){throw 'Launcher version was not found'}

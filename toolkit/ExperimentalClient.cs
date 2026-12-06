@@ -5,7 +5,7 @@ using System.IO.Compression;
 using System.Linq;
 
 internal static class ExperimentalClient {
-    internal const string DownloadUrl = "https://github.com/obs1deus/twilighthammertoolkit/releases/download/benilla-octo-2026-11-18/Benilla-Octo-Windows-x64.zip";
+    internal const string DownloadUrl = "https://github.com/obs1deus/twilighthammer/releases/download/benilla-octo-2026-11-18/Benilla-Octo-Windows-x64.zip";
     internal const string PackageHash = "d01dd0c2603dfae1ca181dabce15cae84d562cc1a09c8f05a5c51ba352031390";
     internal const string SourceUrl = "https://octowow.st/git/grom/benilla-octo";
     private static readonly string[] Files = {"Benilla-Octo.exe", "realmlist.wtf", "LICENSE-MIT", "LICENSE-APACHE", "THIRD-PARTY.md"};

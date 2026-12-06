@@ -18,16 +18,19 @@ internal sealed class OctoPatchNotesInfo {
     public string Url {get;set;}
     public OctoPatchNote[] Highlights {get;set;}
     public string PublishedUtc {get;set;}
+    public string Excerpt {get;set;}
 }
 
 internal static class OctoPatchNotes {
     internal const string BoardUrl="https://octowow.st/forum/viewforum.php?f=4";
+    internal const string NewsUrl="https://octowow.st/forum/viewforum.php?f=2";
     private const string TopicUrl="https://octowow.st/forum/viewtopic.php?t=";
     private const int PageLimit=2*1024*1024;
     private const int CacheLimit=16000;
     private static readonly TimeSpan MatchWindow=TimeSpan.FromHours(4);
     private static readonly TimeSpan AmbiguityWindow=TimeSpan.FromMinutes(15);
     private static readonly TimeSpan PatternTimeout=TimeSpan.FromMilliseconds(500);
+    private const string FirstPostPattern=@"<div\b[^>]*\bclass\s*=\s*""postbody""[^>]*>.*?<p\s+class=""author"">(?<author>.*?)</p>\s*<div\s+class=""content"">(?<body>.*?)</div>";
     private const RegexOptions HtmlOptions=RegexOptions.IgnoreCase|RegexOptions.Singleline|RegexOptions.CultureInvariant;
     private static readonly string[] DateFormats={"ddd MMM d, yyyy h:mm tt","ddd MMM d, yyyy H:mm"};
 
@@ -48,6 +51,45 @@ internal static class OctoPatchNotes {
         return notes;
     }
 
+    internal static OctoPatchNotesInfo[] Latest(bool news) {
+        string board=DownloadPage(news?NewsUrl:BoardUrl);
+        if(!IsUtcForum(board))return new OctoPatchNotesInfo[0];
+        var topics=ReadTopics(board,!news).OrderByDescending(topic=>topic.Published).Take(news?6:3).ToArray();
+        return topics.AsParallel().AsOrdered().WithDegreeOfParallelism(3).Select(topic=>{
+            string url=TopicUrl+topic.Id;
+            OctoPatchNotesInfo patch=null;
+            if(!news){
+                try {patch=ReadPatchTopic(topic,DownloadPage);}
+                catch(WebException) { }
+                catch(IOException) { }
+                catch(RegexMatchTimeoutException) { }
+            }
+            return patch??new OctoPatchNotesInfo {
+                Title=topic.Title,Url=url,PublishedUtc=topic.Published.ToString("o"),Excerpt=news?NewsExcerpt(url):null,Highlights=new OctoPatchNote[0]
+            };
+        }).ToArray();
+    }
+
+    private static string NewsExcerpt(string url) {
+        try {
+            return ParseNewsExcerpt(DownloadPage(url));
+        } catch(WebException) {return null;}
+          catch(IOException) {return null;}
+          catch(RegexMatchTimeoutException) {return null;}
+    }
+
+    private static string ParseNewsExcerpt(string page) {
+        // The opening post can contain nested divs, including alignment wrappers.
+        string pattern=FirstPostPattern.Replace("(?<body>.*?)",
+            @"(?<body>(?:(?>[^<]+)|<div\b[^>]*>(?<depth>)|</div\s*>(?<-depth>)|<(?!/?div\b))*(?(depth)(?!)))");
+        var post=MatchHtml(page,pattern);
+        if(!post.Success)return null;
+        string body=post.Groups["body"].Value;
+        body=Regex.Replace(body,@"<br\s*/?>","\n",HtmlOptions,PatternTimeout);
+        var paragraphs=Regex.Split(body,@"</(?:p|div)\s*>|(?:\n[\t \r]*){2,}",HtmlOptions,PatternTimeout);
+        return String.Join("\n\n",paragraphs.Select(PlainText).Where(part=>part.Length>0).Take(3).Select(part=>Clip(part,480)));
+    }
+
     internal static bool CanLookUp(OctoPatchInfo patch,bool completed=false) {
         return patch!=null&&(completed||patch.State=="available"&&patch.CurrentRevision!=patch.Revision)&&
             !String.IsNullOrEmpty(patch.PublishedUtc)&&
@@ -55,7 +97,7 @@ internal static class OctoPatchNotes {
     }
 
     internal static bool IsOfficialLink(string url) {
-        return url==BoardUrl||Regex.IsMatch(url??"",@"\Ahttps://octowow\.st/forum/viewtopic\.php\?t=[1-9][0-9]{0,9}\z");
+        return url==BoardUrl||url==NewsUrl||Regex.IsMatch(url??"",@"\Ahttps://octowow\.st/forum/viewtopic\.php\?t=[1-9][0-9]{0,9}\z");
     }
 
     internal static OctoPatchNotesInfo Match(string board,DateTimeOffset published,Func<string,string> readTopic) {
@@ -66,26 +108,30 @@ internal static class OctoPatchNotes {
         var best=candidates[0];
         if(candidates.Length>1&&(candidates[1].Published-published).Duration()-
             (best.Published-published).Duration()<AmbiguityWindow)return null;
-        string url=TopicUrl+best.Id;
+        return ReadPatchTopic(best,readTopic);
+    }
+
+    private static OctoPatchNotesInfo ReadPatchTopic(Topic topic,Func<string,string> readTopic) {
+        string url=TopicUrl+topic.Id;
         string page=readTopic(url);
-        var post=MatchHtml(page,@"<div\b[^>]*\bclass\s*=\s*""postbody""[^>]*>.*?<p\s+class=""author"">(?<author>.*?)</p>\s*<div\s+class=""content"">(?<body>.*?)</div>");
+        var post=MatchHtml(page,FirstPostPattern);
         if(!post.Success||!IsUtcForum(page)||!MatchHtml(post.Groups["author"].Value,@">\s*#1\s*</a>").Success)return null;
         DateTimeOffset posted;
-        if(!ParseDate(post.Groups["author"].Value,out posted)||posted!=best.Published)return null;
+        if(!ParseDate(post.Groups["author"].Value,out posted)||posted!=topic.Published)return null;
         return new OctoPatchNotesInfo {
-            Title=best.Title,
+            Title=topic.Title,
             Url=url,
             PublishedUtc=posted.ToUniversalTime().ToString("o",CultureInfo.InvariantCulture),
-            Highlights=Highlights(best.Id,post.Groups["body"].Value)
+            Highlights=Highlights(topic.Id,post.Groups["body"].Value)
         };
     }
 
-    private static IEnumerable<Topic> ReadTopics(string board) {
+    private static IEnumerable<Topic> ReadTopics(string board,bool patchNotes=true) {
         var links=Regex.Matches(board,@"<a\s+href=""[^""]*?viewtopic\.php\?[^""]*?\bt=(?<id>[1-9][0-9]{0,9})(?=&amp;|"")[^""]*""\s+class=""topictitle"">(?<title>.*?)</a>",HtmlOptions,PatternTimeout);
         for(int i=0;i<links.Count;i++) {
             Match link=links[i];
             string title=PlainText(link.Groups["title"].Value);
-            if(!Regex.IsMatch(title,@"\b(patch|changelog|hotfix|client upgrade)\b|\b\d{4}-\d{2}-\d{2}\b",RegexOptions.IgnoreCase))continue;
+            if(patchNotes&&!Regex.IsMatch(title,@"\b(patch|changelog|hotfix|client upgrade)\b|\b\d{4}-\d{2}-\d{2}\b",RegexOptions.IgnoreCase))continue;
             int start=link.Index+link.Length,end=i+1<links.Count?links[i+1].Index:board.Length;
             var entry=MatchHtml(board.Substring(start,Math.Min(end-start,6000)),
                 @"<div\s+class=""responsive-hide"">(?<author>.*?)</div>");
@@ -130,8 +176,20 @@ internal static class OctoPatchNotes {
     }
     private static string PlainText(string html) {
         string text=WebUtility.HtmlDecode(Regex.Replace(html,"<[^>]*>","",HtmlOptions,PatternTimeout));
+        // Some forum titles escape the ampersand in numeric character references.
+        text=Regex.Replace(text,@"&#(?:[0-9]{1,7}|[xX][0-9a-fA-F]{1,6});",match=>DecodeNumericEntity(match.Value),RegexOptions.CultureInvariant,PatternTimeout);
         return Regex.Replace(text,@"\s+"," ",RegexOptions.CultureInvariant,PatternTimeout).Trim();
     }
+    private static string DecodeNumericEntity(string entity) {
+        bool hex=entity[2]=='x'||entity[2]=='X';
+        int start=hex?3:2;
+        int scalar;
+        if(!Int32.TryParse(entity.Substring(start,entity.Length-start-1),
+            hex?NumberStyles.AllowHexSpecifier:NumberStyles.None,CultureInfo.InvariantCulture,out scalar)||
+            scalar<=0||scalar>0x10FFFF||(scalar>=0xD800&&scalar<=0xDFFF))return entity;
+        return Char.ConvertFromUtf32(scalar);
+    }
+
     private static Match MatchHtml(string html,string pattern) {
         return Regex.Match(html,pattern,HtmlOptions,PatternTimeout);
     }

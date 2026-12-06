@@ -181,6 +181,7 @@ end
 TwilightHammerSync_Bridge={save=save,base=base,json=json,say=say,realmOK=realmOK}
 SLASH_TWILIGHTHAMMERSYNC1='/thsync'
 SlashCmdList['TWILIGHTHAMMERSYNC']=function(msg)
+ if not realmOK() then say("Sync is available to Y'Shaarj Alliance characters only.");return end
  msg=string.lower(msg or '')
  if msg=='bags' and bankEnabled then captureInventory('bags')
  elseif msg=='bank' and bankEnabled then captureInventory('bank')
@@ -197,7 +198,7 @@ SlashCmdList['TWILIGHTHAMMERSYNC']=function(msg)
   say('/thsync '..commands..'ah | ahnext | cancel')
  end
 end
-for _,e in ipairs({'VARIABLES_LOADED','AUCTION_HOUSE_SHOW','AUCTION_HOUSE_CLOSED','AUCTION_ITEM_LIST_UPDATE'}) do frame:RegisterEvent(e) end
+for _,e in ipairs({'AUCTION_HOUSE_SHOW','AUCTION_HOUSE_CLOSED','AUCTION_ITEM_LIST_UPDATE'}) do frame:RegisterEvent(e) end
 if not auctionOnly then
  for _,e in ipairs({'PLAYER_ENTERING_WORLD','GUILD_ROSTER_UPDATE','PLAYER_GUILD_UPDATE','TRADE_SKILL_SHOW','TRADE_SKILL_UPDATE','TRADE_SKILL_CLOSE'}) do frame:RegisterEvent(e) end
 end
@@ -205,8 +206,8 @@ if bankEnabled then
  for _,e in ipairs({'PLAYER_MONEY','BAG_UPDATE','PLAYERBANKSLOTS_CHANGED','PLAYERBANKBAGSLOTS_CHANGED','BANKFRAME_OPENED','BANKFRAME_CLOSED'}) do frame:RegisterEvent(e) end
 end
 frame:SetScript('OnEvent',function()
- if event=='VARIABLES_LOADED' then TwilightHammerSync_Captures=TwilightHammerSync_Captures or {};say('Loaded. Automatic captures enabled; /thsync commands remain available.')
- elseif event=='PLAYER_ENTERING_WORLD' then
+ if not realmOK() then return end
+ if event=='PLAYER_ENTERING_WORLD' then
   if bankEnabled then queue('wallet');queue('bags',4) end
   nextRoster=GetTime()+3
  elseif event=='PLAYER_MONEY' then queue('wallet')
@@ -224,9 +225,11 @@ frame:SetScript('OnEvent',function()
  elseif event=='AUCTION_ITEM_LIST_UPDATE' then receivePage() end
 end)
 frame:SetScript('OnUpdate',function()
+ if not scan and nextRoster==0 and not next(pending) then return end
+ if not realmOK() then scan=nil;pending={};nextRoster=0;return end
  local now=GetTime()
  if scan and scan.waiting and now-scan.sent>45 then cancelScan('Auction page did not finish loading.') end
- if nextRoster>0 and now>=nextRoster then nextRoster=now+300;if realmOK() and IsInGuild() and GuildRoster then GuildRoster() end end
+ if nextRoster>0 and now>=nextRoster then nextRoster=now+300;if IsInGuild() and GuildRoster then GuildRoster() end end
  for kind,due in pairs(pending) do
   if now>=due then
    pending[kind]=nil

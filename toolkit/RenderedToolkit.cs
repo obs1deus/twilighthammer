@@ -62,6 +62,10 @@ internal static class ToolkitBrowserRuntime {
 }
 
 internal sealed class RenderedToolkit : Form {
+    private static readonly HashSet<string> CommunityToolLinks=new HashSet<string>{
+        "https://octo.chronicleclassic.com/","https://twilighthammer.hccpride.workers.dev/#resets",
+        "https://octowow-status.shunrai.workers.dev/","https://turtlelootline.com/","https://equadis.github.io/OctoBot/"
+    };
     private const string Portal="https://twilighthammer.hccpride.workers.dev/";
     private const string InterfaceUrl="https://toolkit.internal/";
     private static readonly string GameFolderSetting=Path.Combine(ToolkitBrowserRuntime.LocalData,"game-folder.txt");
@@ -69,7 +73,9 @@ internal sealed class RenderedToolkit : Form {
     private readonly JavaScriptSerializer json=new JavaScriptSerializer();
     private readonly Dictionary<string,Package> catalog=ToolkitPackages.Catalog.ToDictionary(p=>p.Name);
     private readonly HashSet<string> addonSourceLinks=new HashSet<string>(StringComparer.Ordinal);
-    private bool busy;
+    private bool foregroundBusy;
+    private TaskCompletionSource<bool> gameUpdateFinished;
+    private bool busy {get {return foregroundBusy||gameUpdateFinished!=null;} set {foregroundBusy=value;}}
     private bool checkingUpdates;
     private int updateEpoch;
     private const string ReloadHint="Run /reload in OctoWoW. If a newly installed addon is missing, restart the game.";
@@ -79,6 +85,15 @@ internal sealed class RenderedToolkit : Form {
     private string releaseUrl;
     private Release toolkitRelease;
     private CancellationTokenSource patchVerification;
+    private sealed class DownloadControl : IDisposable {
+        internal readonly CancellationTokenSource Cancellation=new CancellationTokenSource();
+        private readonly ManualResetEventSlim running=new ManualResetEventSlim(true);
+        internal void SetPaused(bool paused) {if(paused)running.Reset();else running.Set();}
+        internal void Wait() {running.Wait(Cancellation.Token);}
+        internal void Wait(CancellationToken token) {running.Wait(token);}
+        public void Dispose() {running.Dispose();Cancellation.Dispose();}
+    }
+    private DownloadControl gameTransfer,modTransfer,benillaTransfer;
     private CancellationTokenSource patchDownload;
     internal string StartupError;
 
@@ -110,7 +125,7 @@ internal sealed class RenderedToolkit : Form {
         view.NavigationStarting+=delegate(object sender,CoreWebView2NavigationStartingEventArgs e){e.Cancel=e.Uri!=InterfaceUrl;};
         view.NewWindowRequested+=delegate(object sender,CoreWebView2NewWindowRequestedEventArgs e) {
             e.Handled=true;
-            if(e.Uri==Portal||e.Uri==ToolkitPackages.GitHub||OctoPatchNotes.IsOfficialLink(e.Uri)||addonSourceLinks.Contains(e.Uri)||MpqDiscovery.IsSourceLink(e.Uri))Open(e.Uri);
+            if(CommunityToolLinks.Contains(e.Uri)||e.Uri==Portal||e.Uri==Portal+"#auctions"||e.Uri==ToolkitPackages.GitHub||OctoPatchNotes.IsOfficialLink(e.Uri)||addonSourceLinks.Contains(e.Uri)||MpqDiscovery.IsSourceLink(e.Uri))Open(e.Uri);
         };
         view.WebMessageReceived+=OnMessage;
         byte[] document;
@@ -146,6 +161,9 @@ internal sealed class RenderedToolkit : Form {
                 case InterfaceUrl+"launcher-turtle.jpg": resource="LauncherTurtle.jpg";mime="image/jpeg";break;
                 case InterfaceUrl+"launcher-hammers.png": resource="LauncherHammers.png";mime="image/png";break;
                 case InterfaceUrl+"octowow-logo.webp": resource="OctoWoWLogo.webp";mime="image/webp";break;
+                case InterfaceUrl+"communitychronicle.webp": resource="CommunityChronicle.webp";mime="image/webp";break;
+                case InterfaceUrl+"communitylootline.svg": resource="CommunityLootline.svg";mime="image/svg+xml";break;
+                case InterfaceUrl+"communityoctobot.png": resource="CommunityOctoBot.png";mime="image/png";break;
                 default:
                     if(e.Request.Uri.StartsWith(InterfaceUrl+"icons/",StringComparison.Ordinal)) {
                         resource="icons."+e.Request.Uri.Substring((InterfaceUrl+"icons/").Length);
@@ -167,6 +185,11 @@ internal sealed class RenderedToolkit : Form {
             var request=json.Deserialize<Dictionary<string,object>>(args.WebMessageAsJson);
             string game=TextField(request,"game");
             switch(TextField(request,"action")) {
+                case "play-forum":
+                    bool news=IsChecked(request,"news");
+                    try { var entries=await Task.Run(()=>OctoPatchNotes.Latest(news)); Post(new{playForum=new{news,entries}}); }
+                    catch(Exception) { Post(new{playForum=new{news,entries=new OctoPatchNotesInfo[0]}}); }
+                    break;
                 case "ready":
                     string initialGame=ExistingPath();
                     Post(new {game=initialGame,gameValid=IsGameFolder(initialGame),savedGameFolder=File.Exists(GameFolderSetting),toolkitFolder=AppDomain.CurrentDomain.BaseDirectory});
@@ -184,12 +207,13 @@ internal sealed class RenderedToolkit : Form {
                     break;
                 case "browse": if(!busy)Browse(game);break;
                 case "save-folder": if(!busy)SaveGameFolder(game);break;
-                case "list-mpq": if(!busy)await ListMpqPatches(game);break;
-                case "browse-mpq": if(!busy)await BrowseMpqPatches(game);break;
-                case "browse-discover-mpq":
-                case "download-discover-mpq":
-                    await InstallDiscoveredMpq(game,TextField(request,"id"),TextField(request,"action")=="download-discover-mpq");
+                case "list-mpq":
+                    if(busy)Post(new{mpqGame=game,mpqDiscoverPreview=MpqDiscovery.List(game,new MpqPatchState[0])});
+                    else await ListMpqPatches(game);
                     break;
+                case "browse-mpq": if(!busy)await BrowseMpqPatches(game);break;
+                case "browse-discover-mpq": await BrowseDiscoveredMpq(game,TextField(request,"id"));break;
+                case "download-discover-mpq": await DownloadDiscoveredMpq(game,TextField(request,"id"),TextField(request,"variant"));break;
                 case "browse-discover-mpq-set":
                     if(TextField(request,"id")==MpqDiscovery.EnvironmentId)await BrowseEnvironmentPatches(game);
                     break;
@@ -198,12 +222,7 @@ internal sealed class RenderedToolkit : Form {
                         Post(new{mpqGame=game,mpqStatus="Wait for the current launcher task to finish, then drop the files again."});
                         break;
                     }
-                    await ImportMpqPatches(game,args.AdditionalObjects.Select(item=>{
-                        var file=item as FileInfo;
-                        if(file!=null)return file.FullName;
-                        var webFile=item as CoreWebView2File;
-                        return webFile==null?null:webFile.Path;
-                    }).Where(path=>path!=null).ToArray());
+                    await ImportMpqPatches(game,DroppedFiles(args));
                     break;
                 case "toggle-mpq":
                     if(busy)Post(new{mpqGame=game,mpqStatus="Wait for the current launcher task to finish, then try again."});
@@ -214,7 +233,7 @@ internal sealed class RenderedToolkit : Form {
                     else if(TextField(request,"id")==MpqDiscovery.EnvironmentId)
                         await ToggleMpqPatch(game,"Reforged Environment Set",IsChecked(request,"enabled"),environmentSet:true);
                     break;
-                case "apply-client-mods": if(!busy)await ApplyClientMods(request,GamePath(game));break;
+                case "apply-client-mods": if(!foregroundBusy)await ApplyClientMods(request,GamePath(game));break;
                 case "play": if(!busy)await LaunchGame(game,TextField(request,"client"));break;
                 case "install-experimental": if(!busy)await InstallExperimental(GamePath(game));break;
                 case "play-experimental": if(!busy)await LaunchGame(game,"benilla");break;
@@ -229,6 +248,16 @@ internal sealed class RenderedToolkit : Form {
                 case "check-game-patch": await CheckGamePatch(game);break;
                 case "verify-game-patch": if(!busy)await CheckGamePatch(game,true);break;
                 case "stop-game-verification": if(patchVerification!=null)patchVerification.Cancel();break;
+                case "pause-download":
+                case "resume-download":
+                case "cancel-download":
+                    string transferId=TextField(request,"transfer");
+                    var transfer=transferId=="game"?gameTransfer:transferId=="mod"?modTransfer:transferId=="benilla"?benillaTransfer:null;
+                    if(transfer!=null) {
+                        if(TextField(request,"action")=="cancel-download")transfer.Cancellation.Cancel();
+                        else transfer.SetPaused(TextField(request,"action")=="pause-download");
+                    }
+                    break;
                 case "stop-game-update": if(patchDownload!=null)patchDownload.Cancel();break;
                 case "apply-game-patch": if(!busy)await ApplyGamePatch(game);break;
                 case "installed": await ReadInstalled(game);break;
@@ -243,9 +272,11 @@ internal sealed class RenderedToolkit : Form {
                 case "history": PostHistory(GamePath(game));break;
                 case "restore-history": if(!busy)await RestoreHistory(GamePath(game),TextField(request,"id"));break;
                 case "install-toolkit-update": if(!busy&&toolkitRelease!=null)await InstallToolkitUpdate(toolkitRelease);break;
-                case "install": if(!busy)await Install(request,GamePath(game));break;
-                case "update-addons": if(!busy)await UpdateAddons(request,GamePath(game));break;
-                case "install-repository": if(!busy)await InstallRepository(GamePath(game),TextField(request,"repository"));break;
+                case "install": if(!foregroundBusy)await Install(request,GamePath(game));break;
+                case "update-addons": if(!foregroundBusy)await UpdateAddons(request,GamePath(game));break;
+                case "install-repository": if(!foregroundBusy)await InstallRepository(GamePath(game),TextField(request,"repository"));break;
+                case "browse-addon-zip": await BrowseAddonZips(game);break;
+                case "import-addon-zip": await ImportAddonZips(game,DroppedFiles(args));break;
                 case "remove-addon": if(!busy)await RemoveAddons(GamePath(game),new[]{TextField(request,"addon")});break;
                 case "remove-addons":
                     if(!busy) {
@@ -271,6 +302,14 @@ internal sealed class RenderedToolkit : Form {
             busy=false;
             Post(new {status=error.Message,busy=false,actionError=error.Message});
         }
+    }
+    private static string[] DroppedFiles(CoreWebView2WebMessageReceivedEventArgs args) {
+        return args.AdditionalObjects.Select(item=>{
+            var file=item as FileInfo;
+            if(file!=null)return file.FullName;
+            var webFile=item as CoreWebView2File;
+            return webFile==null?null:webFile.Path;
+        }).Where(path=>!String.IsNullOrWhiteSpace(path)).ToArray();
     }
     private static object Field(Dictionary<string,object> row,string key) {
         object value;return row.TryGetValue(key,out value)?value:null;
@@ -352,13 +391,13 @@ internal sealed class RenderedToolkit : Form {
         }
         Post(new{busy=true,status="Applying client mod changes…"});
         var progress=new Progress<string>(message=>Post(new{status=message}));
-        await Task.Run(()=>ToolkitInstall.Run(folder,"Skip Sync",plan,tweaks,message=>((IProgress<string>)progress).Report(message)));
+        await InstallWithModDownloads(folder,"Skip Sync",plan,tweaks,message=>((IProgress<string>)progress).Report(message));
         busy=false;Post(new{busy=false,modsApplied=true,clientMods=ClientModSettings.Read(folder),presenceApplied=tweaks.PresenceChange,status="Client mod changes saved. Restart OctoWoW to load them."});
     }
     private async Task Install(Dictionary<string,object> request,string folder) {
         var plan=Plan(request,folder,false);
         string edition=TextField(request,"edition");
-        if(!new[]{"Guild Sync","Auction Only","Bank and Guild Sync","Skip Sync"}.Contains(edition))throw new IOException("Choose a Sync edition.");
+        if(!new[]{"Auction Only","Skip Sync"}.Contains(edition))throw new IOException("Choose a Sync edition.");
         var values=Field(request,"tweaks") as Dictionary<string,object>;
         var tweaks=new ClientTweaks();
         var presence=Field(request,"presence") as Dictionary<string,object>;
@@ -396,7 +435,7 @@ internal sealed class RenderedToolkit : Form {
             tweaks.ValidateLimits();
         }
         var review=new List<string>();
-        if(edition!="Skip Sync")review.Add(edition);
+        if(edition!="Skip Sync")review.Add("Sync");
         if(tweaks.LoginChange&&!tweaks.LoginEnabled)review.Add("Disable AutoLogin · keeps saved accounts and other login-screen customizations");
         if(tweaks.PresenceChange) {
             string[] detailNames={"Name","Guild","Faction","Class","Level","Zone","Race"};
@@ -406,16 +445,12 @@ internal sealed class RenderedToolkit : Form {
         review.AddRange(plan.Select(package=>(ToolkitInstall.ComponentExists(folder,package)?"Update ":"Install ")+package.Name));
         if(tweaks.Enabled)review.AddRange(tweaks.DescribeChanges());
         if(review.Count==0){Post(new{status="Choose a component or enable Client Tweaks."});return;}
+        if(gameUpdateFinished!=null&&(tweaks.Enabled||tweaks.LoginChange||tweaks.PresenceChange||edition!="Skip Sync"))
+            throw new IOException("Wait for the game update before applying client settings or Sync.");
         if(tweaks.Enabled)ClientTweaks.ValidateClient(folder);
         busy=true;
         bool requiresClose=ToolkitInstall.RequiresClosedGame(edition,plan,tweaks);
         string note=requiresClose?"Close OctoWoW before applying these changes.":ReloadHint;
-        if(edition!="Skip Sync") {
-            string data="Y'Shaarj Alliance auction listings, including in-game sellers when available, for the public Auction House";
-            if(edition!="Auction Only")data+=", plus the Twilight Hammer roster and captured professions";
-            if(edition=="Bank and Guild Sync")data+=", plus inventory and gold for Twilightbank and Twilightbags";
-            note+=" Sync installs a scheduled task that sends "+data+" to the Twilight Hammer portal. Choose Skip Sync to continue without uploads.";
-        }
         bool appliesTweaks=tweaks.Enabled||tweaks.LoginChange;
         if(!await ConfirmInstall("Review changes",null,review,note,appliesTweaks?"Apply Tweaks":"Install")) {
             busy=false;
@@ -427,7 +462,7 @@ internal sealed class RenderedToolkit : Form {
         ToolkitLog.Write("install","Applying "+String.Join(", ",review)+".");
         updateEpoch++;
         var progress=new Progress<string>(message=>Post(new{status=message}));
-        await Task.Run(()=>ToolkitInstall.Run(folder,edition,plan,tweaks,message=>((IProgress<string>)progress).Report(message)));
+        await InstallWithModDownloads(folder,edition,plan,tweaks,message=>((IProgress<string>)progress).Report(message));
         ToolkitLog.Write("install","Installation completed.");
         busy=false;
         Post(new{status=plan.Any(p=>p.Folder=="game")?"Setup complete. Launch through VanillaFixes to load DLL mods.":
@@ -451,7 +486,11 @@ internal sealed class RenderedToolkit : Form {
         busy=true;
         Post(new{status="Reading addon repository…",busy=true});
         try {
-            var addons=await Task.Run(()=>ToolkitPackages.StageRepository(link,stage));
+            var addons=await WithModDownloads(report=>{
+                string name=link.Trim().TrimEnd('/').Split('/').Last();
+                report(name,0,0,"components");
+                return ToolkitPackages.StageRepositoryWithProgress(link,stage,(done,total)=>report(name,done,total,"components"));
+            });
             var installed=ToolkitInstall.Addons(game).ToDictionary(addon=>addon.Name,StringComparer.OrdinalIgnoreCase);
             var repositories=ToolkitInstall.Repositories(game);
             var descriptions=addons.Select(name=>{
@@ -473,6 +512,65 @@ internal sealed class RenderedToolkit : Form {
             ToolkitLog.Write("repository","Applied "+String.Join(", ",addons)+".");
             Post(new{status="Applied changes to "+String.Join(", ",addons)+". "+ReloadHint,repositoryApplied=true,
                 updated=addons.Select(name=>"git:"+name).ToArray()});
+        } finally {
+            try {if(Directory.Exists(stage))Directory.Delete(stage,true);}
+            catch(IOException) { }
+            catch(UnauthorizedAccessException) { }
+            busy=false;
+            Post(new{busy=false});
+        }
+    }
+    private async Task BrowseAddonZips(string game) {
+        if(busy) {
+            Post(new{addonZipStatus="Wait for the current launcher task to finish, then try again.",addonZipError=true});
+            return;
+        }
+        using(var picker=new OpenFileDialog{Title="Choose addon ZIP files",Filter="ZIP archives (*.zip)|*.zip",Multiselect=true}) {
+            if(picker.ShowDialog(this)==DialogResult.OK)await ImportAddonZips(game,picker.FileNames);
+            else Post(new{addonZipStatus=""});
+        }
+    }
+    private async Task ImportAddonZips(string game,string[] paths) {
+        if(busy) {
+            Post(new{addonZipStatus="Wait for the current launcher task to finish, then try again.",addonZipError=true});
+            return;
+        }
+        string stage=ToolkitPackages.SafePath(Path.GetTempPath(),"TwilightAddonZip-"+Guid.NewGuid().ToString("N"));
+        busy=true;
+        Post(new{addonZipStatus="Reading addon ZIP files…",busy=true});
+        try {
+            string folder=GamePath(game);
+            var review=await Task.Run(()=>{
+                var names=ToolkitPackages.StageAddonZips(paths,stage);
+                var items=names.Select(name=>{
+                    string relative=Path.Combine("Interface","AddOns",name);
+                    string destination=ToolkitPackages.SafePath(folder,relative);
+                    string localToc=Path.Combine(destination,name+".toc");
+                    ToolkitInstall.CheckForLinks(folder,localToc);
+                    string incoming=ToolkitInstall.TocVersion(ToolkitPackages.SafePath(stage,Path.Combine(relative,name+".toc")));
+                    if(!Directory.Exists(destination))return "Install "+name+(String.IsNullOrWhiteSpace(incoming)?"":" · "+incoming);
+                    string current=File.Exists(localToc)?ToolkitInstall.TocVersion(localToc):null;
+                    return "Replace matching files in "+name+" · "+(String.IsNullOrWhiteSpace(current)?"Unknown version":current)+
+                        " → "+(String.IsNullOrWhiteSpace(incoming)?"Version unavailable":incoming);
+                }).ToArray();
+                return new{Names=names,Items=items};
+            });
+            if(!await ConfirmInstall("Review addon ZIP imports",String.Join(", ",paths.Select(Path.GetFileName)),review.Items,
+                "Matching addon files are backed up and saved settings are kept. "+ReloadHint,"Import")) {
+                Post(new{addonZipStatus="ZIP import canceled."});
+                return;
+            }
+            Post(new{addonZipStatus="Installing addons from ZIP…"});
+            updateEpoch++;
+            await Task.Run(()=>ToolkitInstall.InstallAddonZips(folder,stage,review.Names));
+            var knownPackages=catalog.Values.Where(package=>review.Names.Contains(package.Folder,StringComparer.OrdinalIgnoreCase)).ToArray();
+            var updated=review.Names.Select(name=>"git:"+name).Concat(knownPackages.Select(package=>package.Name)).ToArray();
+            ToolkitLog.Write("addons","Imported addon ZIP files: "+String.Join(", ",review.Names)+".");
+            Post(new{status="Imported "+review.Names.Length+(review.Names.Length==1?" addon from ZIP. ":" addons from ZIP. ")+ReloadHint,
+                addonZipStatus="",addonZipApplied=true,repositoryApplied=true,updated,updateCheckInvalidated=true});
+        } catch(Exception error) {
+            ToolkitLog.Write("addons","ZIP import failed ("+error.GetType().Name+").","warn");
+            Post(new{addonZipStatus=error.Message,addonZipError=true});
         } finally {
             try {if(Directory.Exists(stage))Directory.Delete(stage,true);}
             catch(IOException) { }
@@ -508,7 +606,7 @@ internal sealed class RenderedToolkit : Form {
         int failures=0;
         foreach(var item in packages){
             try {
-                await Task.Run(()=>ToolkitInstall.Run(game,"Skip Sync",item.Plan,tweaks,message=>{}));
+                await InstallWithModDownloads(game,"Skip Sync",item.Plan,tweaks,message=>{});
                 var updated=item.Plan.Select(package=>package.Name).ToArray();
                 finished.AddRange(updated);
                 Post(new{updated});
@@ -521,8 +619,10 @@ internal sealed class RenderedToolkit : Form {
         foreach(var group in repositoryGroups){
             string stage=Path.Combine(Path.GetTempPath(),"TwilightRepository-"+Guid.NewGuid().ToString("N"));
             try {
-                var updated=await Task.Run(()=>{
-                    var found=ToolkitPackages.StageRepository(group.Key,stage);
+                var updated=await WithModDownloads(report=>{
+                    string packageNames=String.Join(", ",group.Select(addon=>addon.Name));
+                    report(packageNames,0,0,"components");
+                    var found=ToolkitPackages.StageRepositoryWithProgress(group.Key,stage,(done,total)=>report(packageNames,done,total,"components"));
                     var names=found.Where(name=>group.Any(addon=>addon.Name.Equals(name,StringComparison.OrdinalIgnoreCase))).ToArray();
                     if(names.Length!=group.Count())
                         throw new IOException("A selected addon is missing from its repository.");
@@ -646,6 +746,38 @@ internal sealed class RenderedToolkit : Form {
             Post(new{busy=false,selfUpdateProgress=error.Message});
         }
     }
+    private Task InstallWithModDownloads(string game,string edition,Package[] plan,ClientTweaks tweaks,Action<string> status) {
+        var gameUpdate=gameUpdateFinished==null?null:gameUpdateFinished.Task;
+        return WithModDownloads(report=>{
+            ToolkitInstall.RunWithModDownloads(game,edition,plan,tweaks,status,report,
+                beforeCommit:gameUpdate==null?null:(Action)(()=>gameUpdate.GetAwaiter().GetResult()));
+            return true;
+        });
+    }
+    private async Task<T> WithModDownloads<T>(Func<Action<string,long,long,string>,T> work) {
+        var control=modTransfer=new DownloadControl();
+        bool accepting=true,visible=false;
+        IProgress<object> progress=new Progress<object>(download=>{
+            if(!accepting)return;
+            visible=download!=null;
+            Post(new{modDownload=download});
+        });
+        var clock=Stopwatch.StartNew();
+        string lastName=null;
+        try {
+            return await Task.Run(()=>work((name,done,total,view)=>{
+                if(name!=null)control.Wait();
+                if(name==lastName&&(name==null||(done>0&&done!=total&&clock.ElapsedMilliseconds<150)))return;
+                lastName=name;
+                clock.Restart();
+                progress.Report(name==null?null:new{name,done,total=Math.Max(0,total),view});
+            }));
+        } finally {
+            accepting=false;
+            modTransfer=null;control.Dispose();
+            if(visible)Post(new{modDownload=(object)null});
+        }
+    }
     private void Post(object message) {if(!IsDisposed)browser.CoreWebView2.PostWebMessageAsJson(json.Serialize(message));}
     private async Task ReadInstalled(string game) {
         try {
@@ -731,15 +863,14 @@ internal sealed class RenderedToolkit : Form {
             else Post(new{mpqGame=game,mpqStatus=""});
         }
     }
-    private async Task InstallDiscoveredMpq(string game,string id,bool download) {
+    private async Task BrowseDiscoveredMpq(string game,string id) {
         if(busy) {
             Post(new{mpqGame=game,mpqStatus="Wait for the current launcher task to finish, then try again."});
             return;
         }
         try {
             var entry=MpqDiscovery.Find(id);
-            if(download)await ImportMpqPatches(game,null,entry);
-            else using(var picker=new OpenFileDialog{Title="Choose the MPQ for "+entry.Name,Filter="MPQ patches (*.mpq)|*.mpq"}) {
+            using(var picker=new OpenFileDialog{Title="Choose the MPQ for "+entry.Name,Filter="MPQ patches (*.mpq)|*.mpq"}) {
                 if(picker.ShowDialog(this)==DialogResult.OK)await ImportMpqPatches(game,picker.FileNames,entry);
                 else Post(new{mpqGame=game,mpqStatus=""});
             }
@@ -747,38 +878,102 @@ internal sealed class RenderedToolkit : Form {
             Post(new{mpqGame=game,mpqStatus=error.Message});
         }
     }
+    private static string MpqDownloadName(MpqDownloadAsset asset) {
+        string variant;
+        switch(asset.Variant) {
+            case "regular": variant="Regular";break;
+            case "lessThicc": variant="Less Thicc";break;
+            case "standard": variant="Standard";break;
+            case "ultraBase": variant="Ultra Base";break;
+            default: return asset.Entry.Name;
+        }
+        return asset.Entry.Name+" ("+variant+")";
+    }
+    private async Task DownloadDiscoveredMpq(string game,string id,string variant) {
+        if(foregroundBusy) {
+            Post(new{mpqGame=game,mpqStatus="Wait for the current launcher task to finish, then try again."});
+            return;
+        }
+        busy=true;
+        mpqWriteEpoch++;
+        Post(new{busy=true});
+        string stage=null;
+        try {
+            string folder=GamePath(game);
+            ToolkitInstall.EnsureClosed();
+            bool environment=id==MpqDiscovery.EnvironmentId;
+            var assets=await Task.Run(()=>{
+                var downloads=environment?MpqDiscovery.EnvironmentDownloads(folder):new[]{MpqDiscovery.ResolveDownload(id,variant)};
+                foreach(var asset in downloads)MpqDiscovery.CheckDownload(folder,asset);
+                return downloads;
+            });
+            if(assets.Length==0) {
+                await ListMpqPatches(game,"");
+                return;
+            }
+            string title=environment?"Download the Reforged environment set?":"Download and install this mod?";
+            var items=assets.Select(asset=>MpqDownloadName(asset)+" · "+(asset.Length/1048576d).ToString("0.#")+" MB → Data/"+asset.Entry.Slot);
+            if(!await ConfirmInstall(title,null,items,"The launcher will install these archives after they are verified. You can undo the change from History & Restore.","Download")) {
+                Post(new{mpqGame=game,mpqStatus="MPQ download canceled."});
+                return;
+            }
+            long required=await Task.Run(()=>assets.Sum(asset=>asset.Length+MpqDiscovery.DownloadBackupBytes(folder,asset)));
+            if(new DriveInfo(Path.GetPathRoot(folder)).AvailableFreeSpace<required)
+                throw new IOException("There is not enough free space to download the patches and back up installed versions.");
+            stage=ToolkitPackages.SafePath(folder,Path.Combine(".twilight-toolkit","mpq-download-"+Guid.NewGuid().ToString("N")));
+            ToolkitInstall.CheckForLinks(folder,stage);
+            Directory.CreateDirectory(stage);
+            Post(new{mpqGame=game,mpqStatus="Downloading MPQ patches…"});
+            var patches=await WithModDownloads(report=>{
+                var imports=new List<MpqImport>();
+                foreach(var asset in assets) {
+                    var entry=asset.Entry;
+                    string name=MpqDownloadName(asset);
+                    string file=ToolkitPackages.SafePath(stage,entry.Group=="reforged"?"patch-"+Char.ToUpperInvariant(entry.Id.Last())+".mpq":entry.Slot);
+                    report(name,0,asset.Length,"discover");
+                    string hash=MpqDownloads.Download(asset,file,(done,total)=>report(name,done,total,"discover"));
+                    imports.Add(MpqDiscovery.PlanDownload(folder,asset,file,hash));
+                }
+                return imports.ToArray();
+            });
+            var gameUpdate=gameUpdateFinished==null?null:gameUpdateFinished.Task;
+            if(gameUpdate!=null){
+                Post(new{mpqGame=game,mpqStatus="Downloads complete. Waiting for the game update before installing."});
+                await gameUpdate;
+            }
+            Post(new{mpqGame=game,mpqStatus="Installing verified MPQ patches…"});
+            await Task.Run(()=>MpqPatches.Install(folder,patches));
+            ToolkitLog.Write("mods","Installed catalog MPQs: "+String.Join(", ",patches.Select(patch=>patch.Name))+".");
+            await ListMpqPatches(game,patches.Length+(patches.Length==1?" MPQ patch installed.":" MPQ patches installed."));
+        } catch(Exception error) {
+            ToolkitLog.Write("mods","MPQ download failed ("+error.GetType().Name+").","warn");
+            Post(new{mpqGame=game,mpqStatus=error.Message});
+        } finally {
+            if(stage!=null)try {Directory.Delete(stage,true);} catch(IOException) { } catch(UnauthorizedAccessException) { }
+            busy=false;
+            Post(new{busy=false});
+        }
+    }
     private async Task ImportMpqPatches(string game,string[] paths,MpqCatalogEntry entry=null,bool environmentSet=false) {
         busy=true;
         mpqWriteEpoch++;
         Post(new{busy=true});
-        string downloadFile=null;
         try {
             string folder=GamePath(game);
             ToolkitInstall.EnsureClosed();
-            bool download=paths==null;
-            MpqImport[] patches=download?null:await Task.Run(()=>{
+            MpqImport[] patches=await Task.Run(()=>{
                 if(environmentSet)return MpqDiscovery.PlanEnvironment(folder,paths);
                 return entry==null?MpqPatches.Plan(folder,paths):new[]{MpqPatches.PlanCatalog(folder,entry,paths.Single())};
             });
-            if(patches!=null&&patches.Length==0) {
+            if(patches.Length==0) {
                 await ListMpqPatches(game,"");
                 return;
             }
-            string title=download?"Download and install this mod?":environmentSet?"Import the Reforged environment set?":"Import MPQ patches?";
-            if(!await ConfirmInstall(title,null,
-                download?new[]{entry.Name+" → Data/"+entry.Slot}:patches.Select(patch=>Path.GetFileName(patch.Source)+" → Data/"+patch.Name),
-                "The launcher will copy these patches into the game folder. You can undo the import from History & Restore.",download?"Download":"Import")) {
+            string title=environmentSet?"Import the Reforged environment set?":"Import MPQ patches?";
+            if(!await ConfirmInstall(title,null,patches.Select(patch=>Path.GetFileName(patch.Source)+" → Data/"+patch.Name),
+                "The launcher will copy these patches into the game folder. You can undo the import from History & Restore.","Import")) {
                 Post(new{mpqGame=game,mpqStatus="MPQ import canceled."});
                 return;
-            }
-            if(download) {
-                Post(new{mpqGame=game,mpqStatus="Downloading "+entry.Name+"…"});
-                downloadFile=Path.Combine(Path.GetTempPath(),"TwilightMpq-"+Guid.NewGuid().ToString("N")+".mpq");
-                patches=await Task.Run(()=>{
-                    var bytes=MpqDiscovery.Download(entry);
-                    using(var output=new FileStream(downloadFile,FileMode.CreateNew,FileAccess.Write,FileShare.None))output.Write(bytes,0,bytes.Length);
-                    return new[]{MpqPatches.PlanCatalog(folder,entry,downloadFile)};
-                });
             }
             Post(new{mpqGame=game,mpqStatus="Importing MPQ patches…"});
             await Task.Run(()=>MpqPatches.Install(folder,patches));
@@ -789,7 +984,6 @@ internal sealed class RenderedToolkit : Form {
             ToolkitLog.Write("mods","MPQ import failed ("+error.GetType().Name+").","warn");
             Post(new{mpqGame=game,mpqStatus=error.Message});
         } finally {
-            if(downloadFile!=null)try {File.Delete(downloadFile);} catch(IOException) { } catch(UnauthorizedAccessException) { }
             busy=false;
             Post(new{busy=false});
         }
@@ -887,12 +1081,13 @@ internal sealed class RenderedToolkit : Form {
         Post(new{patchNotesGame=game,patchNotesRevision=check.Revision,patchNotesLoading=false,patchNotes=notes});
     }
     private async Task ApplyGamePatch(string game) {
-        busy=true;
-        patchDownload=new CancellationTokenSource();
+        gameUpdateFinished=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var control=gameTransfer=new DownloadControl();
+        patchDownload=control.Cancellation;
         var token=patchDownload.Token;
         var clock=Stopwatch.StartNew();string lastPhase="preparing";
         long phaseStartBytes=0;
-        Post(new{busy=true,patchApplying=true,patchPhase="preparing",patchMessage="Preparing game update…"});
+        Post(new{busy=foregroundBusy,patchApplying=true,patchPhase="preparing",patchMessage="Preparing game update…"});
         try {
             string folder=GamePath(game);
             var progress=new Progress<Tuple<string,long,long>>(value=>{
@@ -904,7 +1099,7 @@ internal sealed class RenderedToolkit : Form {
                 Post(new{patchMessage=value.Item1,patchDone=value.Item2,patchTotal=value.Item3,patchEta=remaining,patchPhase=phase});
             });
             var check=await Task.Run(()=>OctoPatch.ApplyDetailed(folder,(message,done,total)=>
-                ((IProgress<Tuple<string,long,long>>)progress).Report(Tuple.Create(message,done,total)),token));
+                ((IProgress<Tuple<string,long,long>>)progress).Report(Tuple.Create(message,done,total)),token,control.Wait));
             ToolkitLog.Write("launcher","Applied OctoWoW revision "+check.Revision+".");
             Post(new{patchCheck=check,patchGame=game,patchMessage="Game update complete.",patchApplied=true});
             LoadPatchNotes(game,check,true);
@@ -914,18 +1109,23 @@ internal sealed class RenderedToolkit : Form {
             ToolkitLog.Write("launcher","Game patch failed ("+error.GetType().Name+").","warn");
             Post(new{patchError=error.Message});
         } finally {
-            patchDownload.Dispose();patchDownload=null;
-            busy=false;
-            Post(new{busy=false,patchApplying=false});
+            gameTransfer=null;patchDownload=null;control.Dispose();
+            var finished=gameUpdateFinished;
+            gameUpdateFinished=null;
+            Post(new{busy=foregroundBusy,patchApplying=false});
+            finished.TrySetResult(true);
         }
     }
     private async Task InstallExperimental(string game) {
         busy=true;
+        var control=benillaTransfer=new DownloadControl();
         Post(new{busy=true,experimentalStatus="Downloading Benilla-Octo…",experimentalDownloading=true});
         try {
             var progress=new Progress<Tuple<long,long>>(value=>Post(new{experimentalDone=value.Item1,experimentalTotal=value.Item2}));
-            await Task.Run(()=>ExperimentalClient.Install(game,(done,total)=>
-                ((IProgress<Tuple<long,long>>)progress).Report(Tuple.Create(done,total))));
+            await Task.Run(()=>ExperimentalClient.Install(game,(done,total)=>{
+                control.Wait();
+                ((IProgress<Tuple<long,long>>)progress).Report(Tuple.Create(done,total));
+            }));
             ToolkitLog.Write("experimental","Installed verified Benilla-Octo package "+ExperimentalClient.PackageHash.Substring(0,12)+".");
             Post(new{benillaInstalled=true,experimentalStatus="Benilla-Octo is installed. Ready to play."});
         } catch(Exception error) {
@@ -933,6 +1133,7 @@ internal sealed class RenderedToolkit : Form {
             Post(new{experimentalStatus=error.Message});
         } finally {
             busy=false;
+            benillaTransfer=null;control.Dispose();
             Post(new{busy=false,experimentalDownloading=false});
         }
     }

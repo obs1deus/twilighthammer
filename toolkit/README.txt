@@ -7,10 +7,11 @@ choose a launch client, configure Discord Presence, or view the log.
 Play checks for game updates and links to patch notes when available.
 Game downloads can resume after you stop them. Use Verify Files to run
 a full checksum check. Automatic prefers VanillaFixes when installed.
+Click an active download above Settings to open its details.
 
-Addons includes Recommended Addons, Installed Addons, Discover, and
-Add from Git. After addon-only changes, run /reload in game. Restart
-OctoWoW if a newly installed addon is missing.
+In Addons, choose Add Addon to paste a public Git repository URL or
+drop in addon ZIP files. After addon-only changes, run /reload in game.
+Restart OctoWoW if a newly installed addon is missing.
 
 Mods manages client DLLs and audio or visual patches. Use Installed to
 import MPQ files and switch installed patches on or off. Discover shows
@@ -29,6 +30,6 @@ The full interface uses Microsoft Edge WebView2 Evergreen. The launcher
 offers Microsoft's signed runtime installer if it is missing and can
 open a native Windows interface if WebView2 cannot start.
 
-Project and guide: https://github.com/obs1deus/twilighthammertoolkit
-Downloads: https://github.com/obs1deus/twilighthammertoolkit/releases
+Project and guide: https://github.com/obs1deus/twilighthammer
+Downloads: https://github.com/obs1deus/twilighthammer/releases
 Guild portal: https://twilighthammer.hccpride.workers.dev/
