@@ -67,14 +67,29 @@ internal sealed class RenderedToolkit : Form {
         "https://octo.chronicleclassic.com/","https://twilighthammer.hccpride.workers.dev/#resets",
         "https://octowow-status.shunrai.workers.dev/","https://turtlelootline.com/","https://equadis.github.io/OctoBot/"
     };
-    private static bool IsOctoWoWRunning() {
-        foreach(string name in new[]{"WoW","WoW_Modernized","WoW_tweaked","Benilla-Octo"}) {
-            var processes=Process.GetProcessesByName(name);
-            foreach(var process in processes)process.Dispose();
-            if(processes.Length>0)return true;
+    private static readonly string[] GameProcessNames={"WoW","WoW_Modernized","WoW_tweaked","Benilla-Octo","VanillaFixes"};
+    private static bool IsOctoWoWRunning(bool activate=false) {
+        bool found=false;
+        foreach(string name in GameProcessNames) {
+            foreach(var process in Process.GetProcessesByName(name))using(process) {
+                found=true;
+                if(!activate)continue;
+                try {
+                    IntPtr window=process.MainWindowHandle;
+                    if(window==IntPtr.Zero)continue;
+                    if(IsIconic(window))ShowWindowAsync(window,9);
+                    SetForegroundWindow(window);
+                    activate=false;
+                } catch(InvalidOperationException) { }
+            }
+            if(found&&!activate)break;
         }
-        return false;
+        return found;
     }
+    private void PostGameRunning(bool activate=false) {
+        Post(new{gameRunning=IsOctoWoWRunning(activate)});
+    }
+
     private const string OctoBotStatus="https://equadis.dev/octobot/status/";
     private const string Portal="https://twilighthammer.hccpride.workers.dev/";
     private const string InterfaceUrl="https://toolkit.internal/";
@@ -93,6 +108,8 @@ internal sealed class RenderedToolkit : Form {
     private string reviewConfirmation;
     private double cssToWindowScale;
     private string releaseUrl;
+    private Task<string> launcherCheck;
+    private DateTime launcherCheckedUtc;
     private Release toolkitRelease;
     private CancellationTokenSource patchVerification;
     private sealed class DownloadControl : IDisposable {
@@ -125,7 +142,7 @@ internal sealed class RenderedToolkit : Form {
         };
     }
     private async Task Initialize() {
-        var environment=await CoreWebView2Environment.CreateAsync(null,Path.Combine(ToolkitBrowserRuntime.LocalData,"Browser"),new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required"));
+        var environment=await CoreWebView2Environment.CreateAsync(null,Path.Combine(ToolkitBrowserRuntime.LocalData,"Browser"));
         await browser.EnsureCoreWebView2Async(environment);
         var view=browser.CoreWebView2;
         view.Settings.AreDefaultContextMenusEnabled=false;
@@ -170,12 +187,6 @@ internal sealed class RenderedToolkit : Form {
                 case InterfaceUrl+"launcher-nzoth.jpg": resource="LauncherNzoth.jpg";mime="image/jpeg";break;
                 case InterfaceUrl+"launcher-turtle.jpg": resource="LauncherTurtle.jpg";mime="image/jpeg";break;
                 case InterfaceUrl+"launcher-hammers.png": resource="LauncherHammers.png";mime="image/png";break;
-                case InterfaceUrl+"broadcast-notification.mp3":
-                    resource="BroadcastNotification.mp3";mime="audio/mpeg";
-                    if(!GetType().Assembly.GetManifestResourceNames().Contains(resource)){
-                        e.Response=environment.CreateWebResourceResponse(null,404,"Not Found","");return;
-                    }
-                    break;
                 case InterfaceUrl+"octowow-logo.webp": resource="OctoWoWLogo.webp";mime="image/webp";break;
                 case InterfaceUrl+"communitychronicle.webp": resource="CommunityChronicle.webp";mime="image/webp";break;
                 case InterfaceUrl+"communitylootline.svg": resource="CommunityLootline.svg";mime="image/svg+xml";break;
@@ -201,6 +212,9 @@ internal sealed class RenderedToolkit : Form {
             var request=json.Deserialize<Dictionary<string,object>>(args.WebMessageAsJson);
             string game=TextField(request,"game");
             switch(TextField(request,"action")) {
+                case "game-running": PostGameRunning();break;
+                case "focus-game": PostGameRunning(true);break;
+                case "play-broadcast-sound": if(IsOctoWoWRunning())PlayBroadcastSound();break;
                 case "server-broadcast":
                     var broadcastFeed=new Uri("https://octowow.st/announce/feed.json");
                     string broadcast=null;
@@ -209,7 +223,7 @@ internal sealed class RenderedToolkit : Form {
                             ToolkitPackages.Download(broadcastFeed.AbsoluteUri,16384,repositoryServer:broadcastFeed)));
                     } catch(IOException) { }
                       catch(System.Net.WebException) { }
-                    Post(new{serverBroadcast=broadcast,broadcastGameRunning=IsOctoWoWRunning(),broadcastSoundAvailable=GetType().Assembly.GetManifestResourceNames().Contains("BroadcastNotification.mp3")});
+                    Post(new{serverBroadcast=broadcast,broadcastGameRunning=IsOctoWoWRunning()});
                     break;
                 case "realm-status":
                     var feed=new Uri("https://octobot-population.eqvoice.workers.dev/api/status/latest");
@@ -227,6 +241,7 @@ internal sealed class RenderedToolkit : Form {
                     catch(Exception) { Post(new{playForum=new{news,entries=new OctoPatchNotesInfo[0]}}); }
                     break;
                 case "ready":
+                    StartLauncherReleaseCheck();
                     string initialGame=ExistingPath();
                     Post(new {game=initialGame,gameValid=IsGameFolder(initialGame),savedGameFolder=File.Exists(GameFolderSetting),toolkitFolder=AppDomain.CurrentDomain.BaseDirectory});
                     break;
@@ -270,7 +285,12 @@ internal sealed class RenderedToolkit : Form {
                         await ToggleMpqPatch(game,"Reforged Environment Set",IsChecked(request,"enabled"),environmentSet:true);
                     break;
                 case "apply-client-mods": if(!foregroundBusy)await ApplyClientMods(request,GamePath(game));break;
-                case "play": if(!busy)await LaunchGame(game,TextField(request,"client"));break;
+                case "check-preflight":
+                    string client=TextField(request,"client");
+                    string folder=GamePath(game);
+                    Post(new{preflight=await Task.Run(()=>CheckPreflight(folder,client)),preflightGame=game,preflightClient=client});
+                    break;
+                case "play": if(!busy)await LaunchGame(game,TextField(request,"client"),IsChecked(request,"acceptWarnings"));break;
                 case "install-experimental": if(!busy)await InstallExperimental(GamePath(game));break;
                 case "play-experimental": if(!busy)await LaunchGame(game,"benilla");break;
                 case "uninstall-experimental": if(!busy)await UninstallExperimental(GamePath(game));break;
@@ -281,7 +301,7 @@ internal sealed class RenderedToolkit : Form {
                     if(!Directory.Exists(clientFolder))throw new IOException("Install Benilla-Octo first.");
                     Process.Start(new ProcessStartInfo(clientFolder){UseShellExecute=true});
                     break;
-                case "check-game-patch": await CheckGamePatch(game);break;
+                case "check-game-patch": StartLauncherReleaseCheck();await CheckGamePatch(game);break;
                 case "verify-game-patch": if(!busy)await CheckGamePatch(game,true);break;
                 case "stop-game-verification": if(patchVerification!=null)patchVerification.Cancel();break;
                 case "pause-download":
@@ -728,6 +748,22 @@ internal sealed class RenderedToolkit : Form {
             reviewConfirmation=null;
         }
     }
+    private void StartLauncherReleaseCheck() {
+        if(launcherCheck==null||(launcherCheck.IsCompleted&&DateTime.UtcNow-launcherCheckedUtc>=TimeSpan.FromMinutes(5))) {
+            launcherCheckedUtc=DateTime.UtcNow;
+            launcherCheck=ReadLauncherRelease();
+        }
+
+    }
+    private async Task<string> ReadLauncherRelease() {
+        var result=await Task.Run(()=>ToolkitUpdates.CheckLauncher());
+        releaseUrl=result.ToolkitUrl;
+        toolkitRelease=result.ToolkitRelease;
+        Post(new{toolkitAvailable=toolkitRelease==null?null:new {
+            version=toolkitRelease.Version,notes=AbbreviatedNotes(toolkitRelease.Notes)}});
+        ToolkitLog.Write("updates",result.Summary);
+        return result.Summary;
+    }
     private async Task Updates(string game,bool background) {
         checkingUpdates=true;
         ToolkitLog.Write("updates",background?"Background update check started.":"Manual update check started.");
@@ -740,12 +776,10 @@ internal sealed class RenderedToolkit : Form {
             IProgress<object> progress=new Progress<object>(update=>{
                 if(epoch==updateEpoch&&checkingUpdates)Post(update);
             });
+            StartLauncherReleaseCheck();
+            string launcherSummary=await launcherCheck;
             var result=await Task.Run(()=>ToolkitUpdates.Check(folder,message=>{},(key,identity,version)=>
-                progress.Report(new{updateGame=game,updateComponent=new{key,identity,version}})));
-            releaseUrl=result.ToolkitUrl;
-            toolkitRelease=result.ToolkitRelease;
-            Post(new{toolkitAvailable=toolkitRelease==null?null:new {
-                version=toolkitRelease.Version,notes=AbbreviatedNotes(toolkitRelease.Notes)}});
+                progress.Report(new{updateGame=game,updateComponent=new{key,identity,version}}),launcherSummary));
             if(epoch==updateEpoch)Post(new{updateGame=game,updatePath=folder,availableUpdates=result.Available,updateIdentities=result.UpdateIdentities,updateVersions=result.Versions});
             if(!background&&!busy)Post(new{status=result.Summary});
         } catch(Exception error) {
@@ -1229,24 +1263,62 @@ internal sealed class RenderedToolkit : Form {
             Post(new{historyError=error.Message});
         } finally {busy=false;Post(new{busy=false});}
     }
-    private async Task LaunchGame(string game,string client) {
+    private sealed class LaunchIssue {
+        public string Title {get;set;}
+        public string Detail {get;set;}
+        public bool Required {get;set;}
+        public string Mod {get;set;}
+        public bool Enable {get;set;}
+        public string Action {get;set;}
+    }
+    private LaunchIssue[] CheckPreflight(string folder,string client) {
+        string executable;
+        try {executable=ResolveGameClient(folder,client);}
+        catch(IOException error) {
+            return new[]{new LaunchIssue{Title="Launch client unavailable",Detail=error.Message,Required=true,Action="Open Settings"}};
+        }
+        if(client=="benilla")return new LaunchIssue[0];
+        var issues=new List<LaunchIssue>();
+        if(ToolkitInstall.DependencyPresent(folder,catalog["No1600x1200"])&&
+           ToolkitInstall.DependencyPresent(folder,catalog["VanillaMultiMonitorFix"]))
+            issues.Add(new LaunchIssue{Title="Two display fixes are enabled",Detail="Keep No1600x1200 and turn off VanillaMultiMonitorFix.",
+                Required=true,Mod="VanillaMultiMonitorFix",Action="Disable VanillaMultiMonitorFix"});
+
+        foreach(var pair in new[]{Tuple.Create("NampowerSettings","Nampower"),Tuple.Create("UnitXP_SP3_Addon","UnitXP_SP3"),Tuple.Create("SuperAPI","SuperWoW")}) {
+            var dependency=catalog[pair.Item2];
+            if(!ToolkitInstall.ComponentExists(folder,catalog[pair.Item1])||ToolkitInstall.DependencyPresent(folder,dependency))continue;
+            string action=ToolkitInstall.ComponentExists(folder,dependency)?"Enable ":"Install and enable ";
+            issues.Add(new LaunchIssue{Title=pair.Item1+" needs "+pair.Item2,Detail="The companion addon's client plugin is unavailable.",
+                Required=true,Mod=pair.Item2,Enable=true,Action=action+pair.Item2});
+        }
+        try {
+            string name=Path.GetFileName(executable);
+            if(!name.Equals("WoW_Modernized.exe",StringComparison.OrdinalIgnoreCase)&&
+               !name.Equals("VanillaFixes.exe",StringComparison.OrdinalIgnoreCase))throw new IOException();
+            ClientTweaks.ValidateClient(folder);
+        } catch(IOException) {
+            issues.Add(new LaunchIssue{Title="Fix Camera Skip is unavailable",Detail="Client Tweaks require a supported WoW_Modernized.exe build. You can still launch this client."});
+        }
+        return issues.ToArray();
+    }
+    private async Task LaunchGame(string game,string client,bool acceptWarnings=false) {
         busy=true;
         Post(new{busy=true});
         try {
             string folder=GamePath(game);
-            string executable=ResolveGameClient(folder,client);
-            foreach(string name in new[]{"WoW","WoW_Modernized","WoW_tweaked","VanillaFixes","Benilla-Octo"}) {
-                foreach(var running in Process.GetProcessesByName(name))using(running) {
-                    string message=name=="Benilla-Octo"?"Benilla is already running.":"The game is already running. Close it before starting another client.";
-                    if(running.MainWindowHandle!=IntPtr.Zero) {
-                        if(IsIconic(running.MainWindowHandle))ShowWindowAsync(running.MainWindowHandle,9);
-                        SetForegroundWindow(running.MainWindowHandle);
-                    }
-                    ToolkitLog.Write("launcher",message);
-                    ReportLaunch(client,message);
+            if(IsOctoWoWRunning(true)) {
+                Post(new{gameRunning=true});
+                ReportLaunch(client,"Game already running");
+                return;
+            }
+            if(client!="benilla") {
+                var issues=await Task.Run(()=>CheckPreflight(folder,client));
+                if(issues.Any(issue=>issue.Required)||(!acceptWarnings&&issues.Length>0)) {
+                    Post(new{preflight=issues,preflightGame=game,preflightClient=client,openPreflight=true});
                     return;
                 }
             }
+            string executable=ResolveGameClient(folder,client);
             string launchFile=Path.GetFileName(executable);
             if(launchFile.Equals("WoW_Modernized.exe",StringComparison.OrdinalIgnoreCase)||
                (launchFile.Equals("VanillaFixes.exe",StringComparison.OrdinalIgnoreCase)&&File.Exists(Path.Combine(folder,"WoW_Modernized.exe"))))
@@ -1262,6 +1334,7 @@ internal sealed class RenderedToolkit : Form {
             }
             ToolkitLog.Write("launcher","Started "+Path.GetFileName(executable)+".");
             ReportLaunch(client,client=="benilla"?"Benilla started.":"Game started");
+            PostGameRunning();
         } catch(Exception error) {
             ToolkitLog.Write("launcher","Launch failed: "+error.Message,"warn");
             ReportLaunch(client,error.Message);
@@ -1293,6 +1366,37 @@ internal sealed class RenderedToolkit : Form {
         }
     }
     private static void Open(string target) {Process.Start(new ProcessStartInfo(target){UseShellExecute=true});}
+    private const string BroadcastAudioAlias="twilight_broadcast";
+    private string broadcastAudioPath;
+    private void PlayBroadcastSound() {
+        try {
+            if(broadcastAudioPath==null) {
+                using(var sound=GetType().Assembly.GetManifestResourceStream("BroadcastNotification.mp3")) {
+                    if(sound==null)return;
+                    string path=Path.Combine(Path.GetTempPath(),"TwilightBroadcast-"+Guid.NewGuid().ToString("N")+".mp3");
+                    using(var output=new FileStream(path,FileMode.CreateNew,FileAccess.Write))sound.CopyTo(output);
+                    broadcastAudioPath=path;
+                }
+            }
+            MciSendString("close "+BroadcastAudioAlias,null,0,IntPtr.Zero);
+            int error=MciSendString("open \""+broadcastAudioPath+"\" type mpegvideo alias "+BroadcastAudioAlias,null,0,IntPtr.Zero);
+            if(error==0)error=MciSendString("play "+BroadcastAudioAlias+" from 0",null,0,IntPtr.Zero);
+            if(error!=0)ToolkitLog.Write("broadcasts","Windows audio playback failed ("+error+").","warn");
+        } catch(Exception error) {
+            ToolkitLog.Write("broadcasts","Could not play notification ("+error.GetType().Name+").","warn");
+        }
+    }
+    protected override void OnFormClosed(FormClosedEventArgs args) {
+        if(broadcastAudioPath!=null) {
+            MciSendString("close "+BroadcastAudioAlias,null,0,IntPtr.Zero);
+            try {File.Delete(broadcastAudioPath);}
+            catch(IOException) { }
+            catch(UnauthorizedAccessException) { }
+        }
+        base.OnFormClosed(args);
+    }
+    [DllImport("winmm.dll",EntryPoint="mciSendStringW",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    private static extern int MciSendString(string command,StringBuilder result,int length,IntPtr callback);
     protected override void OnFormClosing(FormClosingEventArgs args) {
         if(busy&&args.CloseReason==CloseReason.UserClosing)args.Cancel=true;
         base.OnFormClosing(args);

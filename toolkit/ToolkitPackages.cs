@@ -28,7 +28,7 @@ internal sealed class Release {
 }
 internal static class ToolkitPackages {
     internal const string GitHub = "https://github.com/obs1deus/twilighthammer";
-    internal const string Version = "1.0.19";
+    internal const string Version = "1.0.44";
     internal static readonly Package[] Recommended = {
         new Package("Interact","Client tools & compatibility","lookino/Interact",@"^Interact\.zip$","game","Adds an interact key for nearby NPCs, objects, gathering nodes and loot. Includes its key-binding addon.","VanillaFixes","Interact Addon"),
         new Package("Interact Addon","Raid & character addons","lookino/Interact",@"^Interact\.zip$","Interact","Key bindings and configuration for the Interact client plugin.","Interact"),

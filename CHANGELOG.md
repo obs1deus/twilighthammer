@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.44
+
+- **Play** shows how many addons have updates and switches to **Return to Game** while OctoWoW is running.
+- **Launch preflight** flags conflicting display mods, missing companion plugins, and unsupported client tweaks. Fixes appear beside the relevant issue.
+- **Realm Status** refreshes every minute while open and keeps the last successful reading visible if a check fails.
+- Launcher and game update checks start together before addon and client mod scans. The launcher update notice appears above Settings.
+- **News** has a manual refresh button. Server broadcasts are available on Play.
+- History & Restore is aligned across Addons, Client Tweaks, and Mods. Play and the sidebar have updated hover effects.
+
 ## v1.0.19
 
 - **Server Broadcasts** on Play use the official OctoWoW feed. Browse unread notices, mark individual broadcasts as read, or reopen a notice from the 14-day history available on Play and in News.

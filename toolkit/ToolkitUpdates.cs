@@ -25,9 +25,9 @@ internal sealed class ToolkitUpdateResult {
 }
 
 internal static class ToolkitUpdates {
-    internal static ToolkitUpdateResult Check(string game,Action<string> progress,Action<string,string,ToolkitUpdateVersion> updateFound=null) {
+    internal static ToolkitUpdateResult CheckLauncher() {
         var result=new ToolkitUpdateResult();
-        progress("Checking the Launcher release on GitHub…");
+
         try {
             var release=ToolkitPackages.Resolve(ToolkitPackages.Self);
             Version candidate;
@@ -40,6 +40,13 @@ internal static class ToolkitUpdates {
             } else result.Lines.Add("Launcher is current.");
         } catch {result.Lines.Add("Could not verify a Launcher release on GitHub.");}
 
+        return result;
+    }
+    internal static ToolkitUpdateResult Check(string game,Action<string> progress,
+        Action<string,string,ToolkitUpdateVersion> updateFound=null,string launcherSummary=null) {
+        if(launcherSummary==null)progress("Checking the Launcher release on GitHub…");
+        var result=launcherSummary==null?CheckLauncher():new ToolkitUpdateResult();
+        if(launcherSummary!=null)result.Lines.Add(launcherSummary);
         if(game==null){ToolkitLog.Write("updates",result.Summary);return result;}
         var recorded=ToolkitInstall.Installed(game);
         var addons=ToolkitInstall.Addons(game);

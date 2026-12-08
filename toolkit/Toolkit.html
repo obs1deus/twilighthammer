@@ -11,7 +11,7 @@
 #th-toolkit .toolbar label{display:flex;align-items:center;gap:7px;flex:1 1 280px;flex-wrap:wrap}
 #th-toolkit input[type=text],#th-toolkit select{font:inherit;max-width:100%;min-width:0;border:1px solid light-dark(#c5bad0,#675774);border-radius:5px;padding:7px 9px;color:inherit;background:light-dark(#fff,#211b2a)}
 #th-toolkit input[type=text]{flex:1;min-width:115px}
-#th-toolkit button{font:inherit;border:1px solid light-dark(#c5bad0,#675774);border-radius:6px;padding:7px 11px;color:inherit;background:light-dark(#fff,#362b43);cursor:pointer}
+#th-toolkit button{font:inherit;border:1px solid var(--line);border-radius:6px;padding:7px 11px;color:var(--ink);background:var(--raised);cursor:pointer}
 #th-toolkit button.primary{background:light-dark(#653f91,#d8b6fc);color:light-dark(#fff,#2b193e);border-color:transparent;font-weight:600}
 #th-toolkit .body{padding:16px 20px;display:grid;gap:14px}
 #th-toolkit .sync{display:flex;gap:10px;align-items:center;padding-bottom:12px;border-bottom:1px solid light-dark(#ded6e8,#4a3b58)}
@@ -88,7 +88,7 @@
  #th-toolkit[data-theme=octowow] .shell:has(>form[data-page=play])>.launcher-hero{background:linear-gradient(90deg,#15151be8 0%,#17171e88 30%,transparent 60%),linear-gradient(0deg,#17171e99,transparent 42%),url("/launcher-octo.jpg") 72% 43%/cover no-repeat #16171e}
  #th-toolkit[data-theme=octowow] .shell:has(>form:is([data-page=components],[data-page=mods],[data-page=tweaks],[data-page=settings]))>.launcher-hero{background:linear-gradient(90deg,#15151bf0,#16171e55 45%,transparent 70%),url("/launcher-octo.jpg") 75% 41%/cover no-repeat #16171e;border-color:var(--line)}
  #th-toolkit[data-theme=octowow] :is(button.primary,.launcher-hero [data-play]){background:linear-gradient(#f0bf9f,#c38a65);border-color:#edbe9a;color:#281913}
- #th-toolkit[data-theme=octowow] :is(button.primary,.launcher-hero [data-play]):enabled:hover{background:#ffcfb2}
+ #th-toolkit[data-theme=octowow] button.primary:enabled:hover{background:#ffcfb2}
  #th-toolkit[data-theme=octowow] input[type=checkbox]{accent-color:#da9a90}
  #th-toolkit[data-theme=octowow] .tweak-switch input:checked+.switch-track{background:#9a625e;border-color:#e1a598}
 </style>
@@ -124,7 +124,7 @@
  html,body{overflow:hidden}
  #th-toolkit{padding:0!important;background:none;color-scheme:dark!important}
  #th-toolkit .shell{min-width:688px;max-width:none;margin:0;height:100vh;display:flex;flex-direction:column;box-shadow:none}
- #th-toolkit .shell>form{flex:1;min-height:0;display:flex;flex-direction:column}
+ #th-toolkit .shell>form{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
  #th-toolkit .shell>form>.body{flex:1;min-height:0;overflow:auto;align-content:start;scrollbar-color:#665575 transparent;scrollbar-width:thin}
  #th-toolkit [data-addon-panel="installed"]{display:flex;flex-direction:column;min-height:0}
  #th-toolkit [data-addon-inventory]{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#665575 transparent}
@@ -135,6 +135,7 @@
   #th-toolkit .shell{animation:toolkit-reveal 420ms var(--splash-hold) cubic-bezier(.2,.75,.25,1) both}
   #th-toolkit header{overflow:hidden}
   #th-toolkit header::before{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 36%,#efc78337 50%,transparent 64%);animation:header-sweep 7s calc(var(--splash-hold) + .33s) infinite}
+  #th-toolkit .shell:has(>form[data-page=play])>.launcher-hero::before{animation-name:play-screen-sweep;animation-duration:14s}
   #th-toolkit header .crest{animation:crest-arrive 650ms calc(var(--splash-hold) + .07s) cubic-bezier(.19,1,.35,1) both}
   #th-toolkit .splash{position:fixed;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:22px;pointer-events:none;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--gold) 16%,var(--theme-sidebar,var(--raised))) 0%,var(--raised) 44%,var(--surface) 78%);animation:splash-dismiss 450ms var(--splash-hold) both}
   #th-toolkit .splash-mark{position:relative;display:grid;place-items:center;width:104px;height:104px;border:1px solid var(--gold);border-radius:26px;background:var(--raised);color:var(--gold);font-size:57px;line-height:1;box-shadow:0 0 38px color-mix(in srgb,var(--gold) 24%,transparent);animation:crest-arrive 720ms cubic-bezier(.19,1,.35,1) both}
@@ -142,6 +143,7 @@
   #th-toolkit .splash-title{color:var(--ink);font-size:25px;font-weight:650;animation:splash-title-in 450ms 210ms both}
  }
  @keyframes toolkit-reveal{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+ @keyframes play-screen-sweep{0%{opacity:0;transform:translateX(-90%)}1.2%{opacity:1}5.5%,100%{opacity:0;transform:translateX(90%)}}
  @keyframes header-sweep{0%{opacity:0;transform:translateX(-90%)}2.4%{opacity:1}11%,100%{opacity:0;transform:translateX(90%)}}
  @keyframes crest-arrive{0%{opacity:.35;transform:rotate(-14deg) scale(.87)}58%{opacity:1;transform:rotate(3deg) scale(1.06)}100%{opacity:1;transform:none}}
  @keyframes splash-ring{from{opacity:.55;transform:scale(.85)}to{opacity:0;transform:scale(1.35)}}
@@ -202,8 +204,8 @@
  #th-toolkit :is([data-addon-zip-drop-hint],[data-addon-zip-feedback]){margin:0;font-size:12px}
  #th-toolkit [data-addon-zip-feedback]{color:var(--gold)}
  #th-toolkit [data-addon-zip-feedback]:empty{display:none}
- #th-toolkit button:disabled{opacity:.6;cursor:wait}
- #th-toolkit button[data-presence-apply]:disabled{cursor:default}
+ #th-toolkit button:disabled{opacity:.6;cursor:default}
+
  #th-toolkit .security-link{padding:5px 0;border:0;background:transparent;color:var(--subtle);font-size:12px}
  #th-toolkit .security-link:hover{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
  #th-toolkit .security-dialog{width:min(480px,calc(100% - 26px));max-height:calc(100% - 26px);padding:0;border:1px solid var(--line);border-radius:13px;color:var(--ink);background:var(--surface)}
@@ -246,9 +248,10 @@
  #th-toolkit .launcher-sidebar button{display:flex;align-items:center;gap:9px;text-align:left;width:100%;background:transparent;border-color:transparent;padding:10px 12px}
  #th-toolkit .launcher-sidebar button:is(:hover,:focus-visible){background:#30233a;color:#fff}
  #th-toolkit .launcher-sidebar button[aria-pressed=true],#th-toolkit .launcher-sidebar button[aria-expanded=true]{background:#392747;border-color:#61466f;color:#ffe1aa}
+ @media(max-height:540px){#th-toolkit .launcher-sidebar{padding-block:14px 8px}}
  #th-toolkit .launcher-sidebar-footer{display:grid;gap:6px;flex:none;margin-top:auto}
  #th-toolkit .sidebar-download{display:grid;gap:5px;padding:6px 8px 8px;border:1px solid var(--line);border-radius:7px;background:var(--raised)}
- #th-toolkit form[data-page=play] .sidebar-download[data-view=play],#th-toolkit form[data-page=experimental] .sidebar-download[data-view=experimental]{display:none}
+ #th-toolkit .shell:has(>form[data-page=play]) .sidebar-download[data-view=play],#th-toolkit .shell:has(>form[data-page=experimental]) .sidebar-download[data-view=experimental]{display:none}
  #th-toolkit .launcher-sidebar [data-sidebar-download-open]{justify-content:space-between;gap:4px;padding:2px 3px;color:var(--gold);font-size:12px;font-weight:700}
  #th-toolkit [data-sidebar-download-name],#th-toolkit [data-sidebar-download-file]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  #th-toolkit [data-sidebar-download-open] .launcher-icon{width:13px;height:13px;color:inherit}
@@ -264,11 +267,13 @@
  #th-toolkit .launcher-hero{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;min-height:206px;padding:25px 28px;background:linear-gradient(90deg,#1c1327 1%,#21152ce6 23%,#23172b38 65%),url('/launcher-hero.jpg') center 35%/cover no-repeat;border-bottom:1px solid #59415e}
  #th-toolkit .launcher-hero h1{line-height:0;margin:0}
  #th-toolkit .octowow-logo{display:block;width:auto;height:88px;max-width:100%;object-fit:contain;filter:drop-shadow(0 4px 12px #0e0814b3)}
+ #th-toolkit .play-status-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px}
+ #th-toolkit [data-play-addon-updates]{color:var(--gold);font-size:inherit}
+ #th-toolkit [data-play-addon-updates]::before{content:"\00b7" / "";margin-inline-end:8px;color:var(--subtle)}
  #th-toolkit .launcher-hero [data-play-status]{margin:0;color:#d5cadf}
  #th-toolkit .launcher-hero [data-play-status][data-ready=true]{color:#b6df95}
  #th-toolkit .launcher-hero [data-game-revision]{color:var(--ink);font-size:12px;font-variant-numeric:tabular-nums}
  #th-toolkit .launcher-hero [data-play]{border-color:#e7ba71;background:linear-gradient(#f5d598,#d49a47);color:#2b1b13;padding:9px 26px;font-weight:750;font-size:16px}
- #th-toolkit .launcher-hero [data-play]:enabled:hover{background:#ffe2a8}
  #th-toolkit .shell:has(>form[data-page=play])>.launcher-hero{display:grid;grid-template:minmax(0,1fr) auto minmax(0,1fr) / minmax(0,1fr);gap:0;flex:1;min-height:0;padding:clamp(30px,11vh,96px) clamp(32px,5vw,65px) clamp(26px,5vh,44px);border-bottom:0;background:linear-gradient(0deg,#15101eb0 0%,transparent 54%),linear-gradient(90deg,#171125e6,transparent 76%),url('/launcher-hero.jpg') 68% center/cover no-repeat #181121}
  #th-toolkit .shell:has(>form[data-page=play])>.launcher-hero .octowow-logo{height:clamp(100px,16vh,148px);margin-left:-7px;margin-bottom:-13px}
  #th-toolkit .shell:has(>form[data-page=play])>.launcher-hero [data-play]{padding:12px 34px;font-size:18px}
@@ -424,9 +429,6 @@
  #th-toolkit [data-inline-broadcast-history] button{display:grid;gap:4px;width:100%;text-align:start;margin-block:4px;background:var(--surface);color:var(--ink);border-color:var(--line)}
  #th-toolkit [data-inline-broadcast-history]{min-height:0}
  #th-toolkit [data-inline-broadcast-history] button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- #th-toolkit [data-broadcast-history]{margin-bottom:10px}
- #th-toolkit [data-broadcast-history-list] article{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
- #th-toolkit [data-broadcast-history-list] p{white-space:pre-line;overflow-wrap:anywhere}
  #th-toolkit .server-broadcast small{display:block;margin-top:8px}
  #th-toolkit .realm-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
  #th-toolkit .realm-status-grid li{display:grid;gap:4px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
@@ -508,7 +510,7 @@
  #th-toolkit[data-theme=horde] .launcher-hero{background:linear-gradient(90deg,#211412,#2c1712d9 25%,transparent 70%),url('/launcher-horde.jpg') center 32%/cover no-repeat #241615;border-color:#754636}
  #th-toolkit[data-theme=horde] .shell:has(>form[data-page=play])>.launcher-hero{background:linear-gradient(0deg,#1b1211ce,transparent 52%),linear-gradient(90deg,#1b110fb0,transparent 70%),url('/launcher-horde.jpg') 66% center/cover no-repeat #241615}
  #th-toolkit[data-theme=horde] :is(button.primary,.launcher-hero [data-play]){background:linear-gradient(#ac4d3b,#793025);border-color:#d47a58;color:#fff0de}
- #th-toolkit[data-theme=horde] :is(button.primary,.launcher-hero [data-play]):enabled:hover{background:#bd5941}
+ #th-toolkit[data-theme=horde] button.primary:enabled:hover{background:#bd5941}
  #th-toolkit[data-theme=horde] input[type=checkbox]{accent-color:#c76c55}
  #th-toolkit[data-theme=horde] :is(.addon-nav button:not(.security-link),.toolbar button,.toolbar input,.toolbar select,.inventory-controls select,.inventory-actions [data-addon-update]){background:#30201c;border-color:#725045;color:#f0dfd0}
  #th-toolkit[data-theme=horde] .addon-nav button[aria-pressed=true]{border-color:#e2976d;background:#542c23}
@@ -590,6 +592,8 @@
  #th-toolkit [data-downloads] h2{margin:0 0 14px}
  #th-toolkit [data-download-list]{display:grid;gap:12px}
  #th-toolkit [data-forum-news]{display:grid;min-height:0;flex:1;grid-template-rows:auto minmax(0,1fr);overflow:hidden;gap:12px}
+ #th-toolkit .news-heading-title{display:flex;align-items:center;gap:8px}
+ #th-toolkit [data-news-refresh]{display:grid;place-items:center;width:30px;height:30px;padding:0;color:var(--gold)}
  #th-toolkit .news-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
  #th-toolkit .news-scroll{min-height:0;overflow:auto;scrollbar-width:thin;padding:0 8px 2px 0}
  #th-toolkit .news-scroll [role=status]:empty{display:none}
@@ -674,7 +678,7 @@
  #th-toolkit .shell::-webkit-scrollbar-thumb:active,#th-toolkit .shell *::-webkit-scrollbar-thumb:active{background-color:var(--scroll-active)}
  #th-toolkit .shell::-webkit-scrollbar-button,#th-toolkit .shell *::-webkit-scrollbar-button{display:none;width:0;height:0}
  #th-toolkit .shell::-webkit-scrollbar-corner,#th-toolkit .shell *::-webkit-scrollbar-corner{background:transparent}
- #th-toolkit .shell>form>.body.tweaks-page{display:block;padding:18px 24px}
+ #th-toolkit .shell>form>.body.tweaks-page{display:block;padding:15px 21px}
  #th-toolkit .tweaks-page[hidden]{display:none!important}
  #th-toolkit .tweaks-heading h2{font-size:25px;line-height:1.2;margin:4px 0 5px}
  #th-toolkit .tweaks-heading p{margin:0 0 13px;font-size:13px}
@@ -714,6 +718,18 @@
  @media(prefers-reduced-motion:reduce){#th-toolkit .switch-track,#th-toolkit .switch-track:before{transition:none}}
  #th-toolkit form[data-page=mods] .catalog-heading{display:none}
  #th-toolkit .shell>form>.body[data-mode=mods]{grid-template-rows:minmax(0,1fr)}
+ #th-toolkit .preflight-dialog{width:min(590px,calc(100% - 26px));border-block-start:2px solid var(--gold)}
+ #th-toolkit .preflight-dialog::backdrop{background:color-mix(in srgb,var(--surface) 76%,transparent)}
+ #th-toolkit .preflight-dialog .security-content{gap:12px}
+ #th-toolkit .preflight-dialog :is(h2,p){margin:0}
+ #th-toolkit [data-preflight-summary]{color:var(--subtle)}
+ #th-toolkit [data-preflight-list]{display:grid;gap:8px}
+ #th-toolkit .preflight-issue{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px;background:var(--raised);border:1px solid var(--line);border-radius:8px}
+ #th-toolkit .preflight-issue>div{display:grid;gap:5px;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+ #th-toolkit .preflight-severity{width:fit-content;padding:2px 7px;border-radius:4px;background:color-mix(in srgb,var(--gold) 12%,var(--raised));color:var(--gold);font-size:11px;font-weight:650}
+ #th-toolkit .preflight-issue button{max-width:100%;white-space:normal;text-align:start;color:var(--gold);background:var(--surface)}
+ #th-toolkit .preflight-issue button:enabled:is(:hover,:focus-visible){border-color:var(--gold)}
+ #th-toolkit .preflight-dialog .primary:disabled{background:var(--raised);border-color:var(--line);color:var(--subtle)}
  #th-toolkit .history-dialog{width:min(760px,90vw);max-height:85vh}
  #th-toolkit .history-dialog .security-content{overflow:auto;max-height:65vh}
  #th-toolkit .history-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 0;border-bottom:1px solid var(--line)}
@@ -728,7 +744,6 @@
  #th-toolkit .mods-heading p{margin:4px 0 0;font-size:12px}
  #th-toolkit .mods-navigation .addon-nav{justify-content:flex-start;gap:8px;margin-bottom:10px}
  #th-toolkit .mods-navigation [data-mod-tab][aria-pressed=true]{border-color:var(--gold);background:var(--raised);color:var(--gold)}
- #th-toolkit .mods-heading [data-open-history]{margin-left:auto;font-size:12px}
  #th-toolkit .mod-empty{padding:24px 8px}
  #th-toolkit .mod-empty h3{font-size:18px;margin-bottom:8px}
  #th-toolkit .mpq-panel{display:grid;gap:12px;max-width:760px;color:var(--ink)}
@@ -746,8 +761,8 @@
  #th-toolkit .mpq-panel ul{list-style:none;padding:0;font-size:13px;overflow-wrap:anywhere}
  #th-toolkit .mpq-panel li{border-top:1px solid var(--line)}
  #th-toolkit .mpq-patch-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 12px;cursor:pointer}
- #th-toolkit .mpq-patch-row:has(input[aria-disabled=true]){cursor:wait}
- #th-toolkit .mpq-patch-row input[aria-disabled=true]{cursor:wait}
+ #th-toolkit .mpq-patch-row:has(input[aria-disabled=true]){cursor:default}
+ #th-toolkit .mpq-patch-row input[aria-disabled=true]{cursor:default}
  #th-toolkit .mpq-patch-row:has(input[aria-disabled=true]) .tweak-switch{opacity:.65}
  #th-toolkit .mpq-patch-state{color:var(--subtle)}
  #th-toolkit .mpq-installed-name{display:grid;gap:2px;font-weight:650}
@@ -787,7 +802,11 @@
  #th-toolkit .mpq-catalog-section>.mpq-catalog-item:first-child{border-top:0}
  @media(max-width:680px){#th-toolkit .mpq-catalog-item{grid-template-columns:1fr}#th-toolkit .mpq-catalog-controls{justify-content:flex-start}}
  #th-toolkit .tweaks-heading{position:relative;padding-right:170px}
- #th-toolkit .tweaks-heading [data-open-history]{position:absolute;right:0;top:8px}
+ #th-toolkit .catalog-heading{position:relative}
+ #th-toolkit .shell>form>[data-open-history]{display:none;position:absolute;z-index:2;top:15px;inset-inline-end:37px;font-size:12px}
+ #th-toolkit .shell>form:is([data-page=components],[data-page=tweaks],[data-page=mods])>[data-open-history]{display:block}
+ #th-toolkit .tweaks-heading>[data-open-history]{position:absolute;top:0;inset-inline-end:calc(16px - var(--tweaks-scrollbar,0px));font-size:12px}
+ #th-toolkit .catalog-heading :is(.section-title,.manager-description),#th-toolkit .mods-heading>div{padding-inline-end:180px}
  #th-toolkit .engine-safety{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:11px;margin-bottom:10px;border-bottom:1px solid var(--line)}
  #th-toolkit .engine-safety strong{display:block;font-size:13px}
  #th-toolkit .engine-safety small{display:block;margin-top:3px;color:var(--subtle);font-size:12px}
@@ -899,7 +918,7 @@
  #th-toolkit[data-theme^="art-"] :is(button.primary,.launcher-hero [data-play]){
   background:linear-gradient(var(--gold),var(--theme-button));border-color:var(--gold);color:var(--theme-button-ink);
  }
- #th-toolkit[data-theme^="art-"] :is(button.primary,.launcher-hero [data-play]):enabled:hover{background:var(--gold)}
+ #th-toolkit[data-theme^="art-"] button.primary:enabled:hover{background:var(--gold)}
  #th-toolkit[data-theme^="art-"] :is(.addon-nav button,.settings-card select,.recommendation-search,.catalog-glyph,.window-actions,.category-filters button){
   background:var(--raised);border-color:var(--line);color:var(--ink);
  }
@@ -924,6 +943,51 @@
   #th-toolkit button:enabled:not([aria-disabled=true]):active{filter:brightness(.94)}
  }
  @media(prefers-reduced-motion:reduce){#th-toolkit button:enabled{transition:none!important}}
+ @media (prefers-reduced-motion:no-preference){
+  #th-toolkit .launcher-sidebar button:is(:hover,:focus-visible) .launcher-icon{
+   transform-origin:center;animation:var(--sidebar-motion,none) 480ms ease-in-out
+  }
+  #th-toolkit .launcher-sidebar [data-tab=play]{--sidebar-motion:sidebar-launch}
+  #th-toolkit .launcher-sidebar [data-tab=components]{--sidebar-motion:sidebar-tiles}
+  #th-toolkit .launcher-sidebar [data-tab=tweaks]{--sidebar-motion:sidebar-adjust}
+  #th-toolkit .launcher-sidebar [data-tab=mods]{--sidebar-motion:sidebar-cube}
+  #th-toolkit .launcher-sidebar [data-tab=experimental]{--sidebar-motion:sidebar-flask}
+  #th-toolkit .launcher-sidebar [data-tab=news]{--sidebar-motion:sidebar-page}
+  #th-toolkit .launcher-sidebar [data-tab=community]{--sidebar-motion:sidebar-globe}
+  #th-toolkit .launcher-sidebar [data-settings]{--sidebar-motion:sidebar-gear}
+ }
+ @keyframes sidebar-launch{25%{transform:translateX(-1px) scale(.9)}55%{transform:translateX(3px) scale(1.18)}}
+ @keyframes sidebar-tiles{35%{transform:scale(1.22)}65%{transform:scale(.93)}}
+ @keyframes sidebar-adjust{30%{transform:translateY(-2px)}60%{transform:translateY(2px)}}
+ @keyframes sidebar-cube{45%{transform:perspective(40px) rotateY(35deg) rotate(-9deg) scale(1.12)}}
+ @keyframes sidebar-flask{28%{transform:rotate(-15deg)}58%{transform:rotate(12deg)}78%{transform:rotate(-5deg)}}
+ @keyframes sidebar-page{45%{transform:perspective(40px) rotateY(-36deg) translateX(1px)}}
+ #th-toolkit .launcher-sidebar button:is(:hover,:focus-visible) .launcher-icon{color:var(--gold)}
+ @keyframes sidebar-globe{from{transform:rotateY(0deg)}to{transform:rotateY(360deg)}}
+ @keyframes sidebar-gear{60%{transform:rotate(58deg) scale(1.1)}}
+ #th-toolkit .launcher-hero [data-play]{position:relative;overflow:hidden;isolation:isolate}
+ @media (prefers-reduced-motion:no-preference){
+  #th-toolkit .launcher-hero [data-play]:enabled:not(.is-updating):hover{
+   box-shadow:0 0 20px color-mix(in srgb,var(--gold) 55%,transparent)
+  }
+  #th-toolkit .launcher-hero [data-play]:enabled:not(.is-updating):hover::after{
+   content:'';position:absolute;inset:-15% auto -15% 0;width:42%;pointer-events:none;
+   background:linear-gradient(90deg,transparent,#ffffff9c,transparent);
+   animation:play-hover-sweep 1.65s ease-out infinite
+  }
+  #th-toolkit .launcher-hero [data-play]:enabled:not(.is-updating):hover .launcher-icon{
+   animation:play-hover-thrust 1.65s ease-in-out infinite
+  }
+ }
+ @keyframes play-hover-sweep{
+  0%{transform:translateX(-120%) skewX(-20deg)}
+  62%,100%{transform:translateX(290%) skewX(-20deg)}
+ }
+ @keyframes play-hover-thrust{
+  16%{transform:translateX(-1px)}
+  40%{transform:translateX(4px) scale(1.15)}
+  67%{transform:translateX(0)}
+ }
 </style><div id="th-toolkit" data-frame="{{FRAME}}" data-theme="alliance">
  <div class="splash" aria-hidden="true"><span class="splash-mark"><img class="launcher-emblem" src="/launcher-hammers.png" alt="" width="102" height="102"></span><span class="splash-title">Twilight Hammer Launcher</span></div>
  <section class="shell" aria-label="Twilight Hammer Launcher installer preview">
@@ -940,7 +1004,7 @@
    <div class="hero-content">
     <h1><img class="octowow-logo" src="/octowow-logo.webp" alt="OctoWoW"></h1>
     <div class="hero-status">
-     <p data-play-status role="status">Choose your game folder</p>
+     <div class="play-status-line"><p data-play-status role="status">Choose your game folder</p><span data-play-addon-updates role="status" hidden></span></div>
      <p data-game-revision hidden></p>
     </div>
    <div class="hero-play-action"><button type="button" data-play disabled><svg class="launcher-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 12 7-12 7z"/></svg><span data-play-label>Play Now</span></button><span data-patch-download-size hidden></span></div>
@@ -996,7 +1060,6 @@
     </div>
    </div>
   </header>
-  <form data-page="play">
    <nav class="launcher-sidebar" aria-label="Launcher navigation">
     <div class="launcher-sidebar-links">
     <div class="launcher-brand"><img class="launcher-emblem" src="/launcher-hammers.png" alt="" width="102" height="102"><strong>Twilight<br>Hammer</strong><span class="version">v{{VERSION}}</span></div>
@@ -1015,10 +1078,13 @@
       <progress data-sidebar-download-progress max="100"></progress>
       <span data-sidebar-download-file hidden></span>
      </div>
-     <button type="button" data-settings aria-controls="game-folder-settings" aria-expanded="false"><svg class="launcher-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m10 3-1 3-2 1-3-.5-1 3 2.3 2v2L3 16l2 2.5 3-.6 2 1 1 2.1h3l1-2.5 2-1 3 .5 1-3-2.3-2v-2L21 8l-2-2.5-3 .6-2-1L13 3z"/></svg>Settings</button>
      <button type="button" data-toolkit-release hidden><span>Update Available<small data-toolkit-release-version></small></span></button>
+     <button type="button" data-settings aria-controls="game-folder-settings" aria-expanded="false"><svg class="launcher-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m10 3-1 3-2 1-3-.5-1 3 2.3 2v2L3 16l2 2.5 3-.6 2 1 1 2.1h3l1-2.5 2-1 3 .5 1-3-2.3-2v-2L21 8l-2-2.5-3 .6-2-1L13 3z"/></svg>Settings</button>
     </div>
    </nav>
+  <form data-page="play">
+   <button type="button" data-open-history>History &amp; Restore</button>
+
    <section class="experimental-page" data-downloads hidden aria-label="Downloads"><h2 tabindex="-1" data-i18n="downloads.title">Downloads</h2><div data-download-list></div></section>
    <section class="experimental-page community-page" data-community-tools aria-labelledby="community-title" hidden>
     <h2 id="community-title" data-i18n="community.title">Community Tools</h2>
@@ -1032,8 +1098,8 @@
     </div>
    </section>
    <section class="experimental-page" data-forum-news aria-labelledby="news-title" hidden>
-    <div class="news-heading"><h2 id="news-title" data-i18n="news.title">News</h2><a class="addon-source-link" href="https://octowow.st/forum/viewforum.php?f=2" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6m0-6-8 8m6 0v6H5V7h6"/></svg><span data-i18n="news.forum">All Announcements</span></a></div>
-    <div class="news-scroll"><details class="news-item" data-broadcast-history><summary data-i18n="broadcast.list">Server Broadcasts</summary><div data-broadcast-history-list></div></details>
+    <div class="news-heading"><div class="news-heading-title"><h2 id="news-title" data-i18n="news.title">News</h2><button type="button" data-news-refresh aria-label="Refresh" title="Refresh"><svg class="launcher-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v5h-5M20 9a8 8 0 1 0 0 6"/></svg></button></div><a class="addon-source-link" href="https://octowow.st/forum/viewforum.php?f=2" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6m0-6-8 8m6 0v6H5V7h6"/></svg><span data-i18n="news.forum">All Announcements</span></a></div>
+    <div class="news-scroll">
      <p class="muted" data-play-forum-status role="status"></p>
      <ul class="news-list" data-play-forum-items></ul>
     </div>
@@ -1062,11 +1128,11 @@
     <section class="settings-card settings-credits" aria-labelledby="settings-credits-title"><h3 id="settings-credits-title">Credits</h3></section>
    </section>
    <div class="mods-navigation">
-    <div class="mods-heading"><div><h2 data-i18n="mods.title">Mod Manager</h2><p class="muted" data-i18n="mods.description">Enable client plugins and manage audio and visual mods.</p></div><button type="button" data-open-history>History &amp; Restore</button></div>
+    <div class="mods-heading"><div><h2 data-i18n="mods.title">Mod Manager</h2><p class="muted" data-i18n="mods.description">Enable client plugins and manage audio and visual mods.</p></div></div>
     <nav class="addon-nav" aria-label="Mod views"><button type="button" data-mod-tab="client" aria-pressed="true">Client</button><button type="button" data-mod-tab="audio-visual" aria-pressed="false" aria-controls="mod-mpq-panel" data-i18n="installed">Installed</button><button type="button" data-mod-tab="discover" aria-pressed="false" aria-controls="mod-mpq-catalog" data-i18n="addons.discover">Discover</button></nav><label class="recommendation-search"><svg class="launcher-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></svg><input type="search" data-mod-search aria-label="Search client mods" placeholder="Search client mods…" autocomplete="off" spellcheck="false"></label>
    </div>
    <div class="body" data-components data-mode="components" hidden><div class="catalog-heading"><h2 class="section-title" data-i18n="addons.title">Addon Manager</h2><p class="manager-description muted" data-i18n="addons.description">Find, install, and update addons for OctoWoW.</p>
-    <nav class="addon-nav" aria-label="Addon views"><button type="button" data-addon-tab="recommended" aria-pressed="true">Recommended Addons</button><button type="button" data-addon-tab="installed" aria-pressed="false">Installed Addons</button><button type="button" data-addon-tab="all" aria-pressed="false">Discover</button><button type="button" data-open-history>History &amp; Restore</button><button type="button" data-add-addon aria-haspopup="dialog"><svg class="launcher-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8m-4-4h8"/></svg><span data-i18n="addons.add">Add Addon</span></button></nav>
+    <nav class="addon-nav" aria-label="Addon views"><button type="button" data-addon-tab="recommended" aria-pressed="true">Recommended Addons</button><button type="button" data-addon-tab="installed" aria-pressed="false">Installed Addons</button><button type="button" data-addon-tab="all" aria-pressed="false">Discover</button><button type="button" data-add-addon aria-haspopup="dialog"><svg class="launcher-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8m-4-4h8"/></svg><span data-i18n="addons.add">Add Addon</span></button></nav>
     <div class="recommendation-controls" data-recommendation-controls><label class="recommendation-search"><svg class="launcher-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></svg><input type="search" data-recommendation-search aria-label="Search recommended addons" placeholder="Search addons…" autocomplete="off" spellcheck="false"></label><div class="category-filters" data-category-filters role="group" aria-label="Addon categories"></div></div>
     </div>
     <div class="catalog-content">
@@ -1161,7 +1227,7 @@
     </article>
    </div>
    <section class="body tweaks-page" data-tweaks aria-labelledby="tweaks-heading" hidden>
-    <div class="tweaks-heading"><span class="settings-eyebrow">TUNE YOUR EXPERIENCE</span><h2 id="tweaks-heading">Client Tweaks</h2><button type="button" data-open-history>History &amp; Restore</button><p class="muted">Fine-tune your camera, visuals, and everyday gameplay.</p></div>
+    <div class="tweaks-heading"><span class="settings-eyebrow">TUNE YOUR EXPERIENCE</span><h2 id="tweaks-heading">Client Tweaks</h2><p class="muted">Fine-tune your camera, visuals, and everyday gameplay.</p></div>
     <fieldset class="tweaks-card"><legend>Gameplay &amp; Sound</legend><p class="tweaks-card-note">These switches show the current client settings. Review and apply to save changes.</p><div class="tweak-switches">
      <label class="tweak-toggle"><span class="tweak-switch"><input type="checkbox" role="switch" name="autoLogin"><span class="switch-track" aria-hidden="true"></span></span><span><strong>AutoLogin</strong><small>Save accounts and arrange characters on the login screen. Includes Nampower encryption support. Turning off keeps saved accounts.</small></span></label>
      <label class="tweak-toggle"><span class="tweak-switch"><input type="checkbox" role="switch" name="autoLoot"><span class="switch-track" aria-hidden="true"></span></span><span><strong>Always Auto-Loot</strong><small>Loot automatically. Hold Shift, or your bound auto-loot key, for manual loot.</small></span></label>
@@ -1188,6 +1254,10 @@
    <footer hidden><output class="muted" aria-live="polite"></output><a class="launcher-link" href="https://twilighthammer.hccpride.workers.dev/" target="_blank" rel="noopener noreferrer">Guild Portal ↗</a><a class="launcher-link" href="https://github.com/obs1deus/twilighthammer" target="_blank" rel="noopener noreferrer">GitHub ↗</a><button class="security-link" type="button" data-help>Windows Security</button><button class="primary" type="submit" disabled>Install</button><div class="status-detail" hidden></div></footer>
   </form>
  </section>
+ <dialog class="security-dialog preflight-dialog" data-preflight aria-labelledby="preflight-title">
+  <div class="security-content"><h2 id="preflight-title">Before you launch</h2><p data-preflight-summary role="status"></p><div data-preflight-list></div></div>
+  <footer><button type="button" data-preflight-close>Cancel</button><button type="button" class="primary" data-preflight-play>Play Now</button></footer>
+ </dialog>
  <dialog class="security-dialog" data-display-fix-dialog aria-labelledby="display-fix-title" aria-describedby="display-fix-description">
   <div class="security-content">
    <h2 id="display-fix-title" data-i18n="mods.conflict.title">Choose a display fix</h2>
@@ -1334,12 +1404,13 @@
   row.append(input,name,description);form.querySelector('[data-raid-addons]').append(row);
  }
  const checks = [...form.querySelectorAll('.component input[type=checkbox]')];
- const tabs = [...form.querySelectorAll('[data-tab]')];
+ const tabs = [...root.querySelectorAll('.launcher-sidebar [data-tab]')];
  tabs.forEach(button => button.addEventListener('click', () => {
   const mode=button.dataset.tab;
   downloadsPanel.hidden=true;
   tabs.forEach(tab=>tab.setAttribute('aria-pressed',String(tab.dataset.tab===mode)));
   form.dataset.page=mode;
+  (mode==="tweaks"?tweaksHeading:form).prepend(historyButton);
   componentsPage.hidden=mode==='play'||mode==='tweaks'||mode==='experimental'||mode==='news'||mode==='community';
   forumNews.hidden=mode!=='news';
   communityTools.hidden=mode!=='community';
@@ -1359,6 +1430,7 @@
   }
   filterRecommendations();
   showFolderSettings(false);
+  if(mode==='tweaks')tweaksHeading.style.setProperty('--tweaks-scrollbar',(tweaksScroll.offsetWidth-tweaksScroll.clientWidth)+'px');
   if(mode==='play'){playButton.focus();checkGamePatch(true);loadBroadcast();}
   count(false);
  }));
@@ -1435,13 +1507,24 @@
   tip.textContent = typeof item.description==='function'?item.description():item.description;
   const bounds = root.getBoundingClientRect();
   const anchor = item.anchor.getBoundingClientRect();
-  const left = Math.max(12, Math.min(anchor.left - bounds.left, bounds.width - tip.offsetWidth - 12));
-  const above = anchor.top - bounds.top - tip.offsetHeight - 5;
+  const pointer=item===hovered?item.pointer:null;
+  const x=pointer?pointer.x-tip.offsetWidth/2:anchor.left;
+  const left = Math.max(12, Math.min(x - bounds.left, bounds.width - tip.offsetWidth - 12));
+  const above = (pointer?pointer.y-12:anchor.top-5) - bounds.top - tip.offsetHeight;
   tip.style.left = left + 'px';
   tip.style.top = (above >= 3 ? above : anchor.bottom - bounds.top + 5) + 'px';
  }
  function bindTooltip(anchor, control, description) {
   const item = {anchor, description};
+  if(anchor.matches('[data-broadcast-ticker]')){
+   const trackPointer=event=>{
+    if(event.pointerType==='touch')return;
+    item.pointer={x:event.clientX,y:event.clientY};
+    if(hovered===item)drawTooltip();
+   };
+   anchor.addEventListener('pointerenter',trackPointer);
+   anchor.addEventListener('pointermove',trackPointer);
+  }
   anchor.addEventListener('pointerover', event => {
    if (event.pointerType === 'touch' || (anchor.closest('.panels')&&!anchor.closest('[data-mod-tools]'))) return;
    const next = event.target.closest('.inventory-actions') ? null : item;
@@ -1501,7 +1584,14 @@
   if(!confirmedFolder){historyStatus.textContent='Choose your game folder in Settings first.';return;}
   historyStatus.textContent='Loading saved changes…';send('history',{game:confirmedFolder});
  }
- root.querySelectorAll('[data-open-history]').forEach(button=>button.addEventListener('click',()=>{historyDialog.showModal();fetchHistory();}));
+ const historyButton=root.querySelector('[data-open-history]');
+ const tweaksHeading=root.querySelector('.tweaks-heading');
+ const tweaksScroll=tweaksHeading.closest('[data-tweaks]');
+ new ResizeObserver(()=>{
+  if(tweaksScroll.hidden)return;
+  tweaksHeading.style.setProperty('--tweaks-scrollbar',(tweaksScroll.offsetWidth-tweaksScroll.clientWidth)+'px');
+ }).observe(tweaksScroll);
+ historyButton.addEventListener('click',()=>{historyDialog.showModal();fetchHistory();});
  root.querySelector('[data-history-refresh]').addEventListener('click',fetchHistory);
  root.querySelector('[data-history-close]').addEventListener('click',()=>historyDialog.close());
  function renderHistory(entries){
@@ -1520,6 +1610,8 @@
  const send = (action, data = {}) => bridge.postMessage({action, ...data});
  const forumPatch=root.querySelector('[data-forum-patch]');
  const forumNews=root.querySelector('[data-forum-news]');
+ const newsRefresh=forumNews.querySelector('[data-news-refresh]');
+ newsRefresh.addEventListener('click',()=>loadForum(forumNews,true));
  const communityTools=root.querySelector('[data-community-tools]');
  const patchDates=forumPatch.querySelector('[data-patch-dates]');
  const selectedPatchLink=forumPatch.querySelector('[data-selected-patch-link]');
@@ -1559,7 +1651,7 @@
  }
  function loadForum(panel,news){
   panel.dataset.requested='true';
-  if(news)panel.querySelector('[data-play-forum-items]').replaceChildren();
+  if(news){newsRefresh.disabled=true;panel.querySelector('[data-play-forum-items]').replaceChildren();}
   const status=panel.querySelector('[data-play-forum-status]');
   status.toggleAttribute('data-loading',true);
   status.textContent=t('common.loading');
@@ -1568,8 +1660,6 @@
  const broadcastPanel=root.querySelector('[data-server-broadcast]');
  const broadcastKey='toolkit.dismissedBroadcast';
  const broadcastHistoryKey='toolkit.broadcastHistory';
- const broadcastHistory=forumNews.querySelector('[data-broadcast-history]');
- const broadcastHistoryList=broadcastHistory.querySelector('[data-broadcast-history-list]');
  let archivedBroadcasts=[];
  try {const saved=JSON.parse(localStorage.getItem(broadcastHistoryKey));if(Array.isArray(saved))archivedBroadcasts=saved;}catch {}
  const broadcastReopen=root.querySelector('[data-view-broadcasts]');
@@ -1639,33 +1729,28 @@
   if(broadcastTime.dateTime)broadcastTime.textContent=formatBroadcastTime(broadcastTime.dateTime);
  }
  function renderBroadcastHistory(){
-  for(const list of [broadcastHistoryList,inlineHistory]){
-   list.replaceChildren(...archivedBroadcasts.map(notice=>{
-   const article=document.createElement(list===inlineHistory?'button':'article');
+  inlineHistory.replaceChildren(...archivedBroadcasts.map(notice=>{
+   const entry=document.createElement('button');entry.type='button';
+   const meta=document.createElement('div');meta.className='broadcast-history-meta';
    const date=document.createElement('time');
    date.dateTime=notice.iso8601;date.textContent=formatBroadcastTime(notice.iso8601);
-   const text=document.createElement(list===inlineHistory?'span':'p');text.textContent=notice.text;
-   if(list===inlineHistory){
-    article.type='button';
-    article.addEventListener('click',()=>{
-     browsingBroadcastHistory=true;
-     broadcasts=archivedBroadcasts;
-     showBroadcast(notice.id);
-     setBroadcastHistoryView(false);
-     historyToggle.focus({preventScroll:true});
-    });
-   }
-   const meta=document.createElement('div');meta.className='broadcast-history-meta';
    const read=dismissedBroadcasts.has(notice.id);
    const state=document.createElement('span');state.className='broadcast-history-state';
    state.toggleAttribute('data-unread',!read);
    state.textContent=t(read?'broadcast.read':'broadcast.unread');
+   const text=document.createElement('span');text.textContent=notice.text;
    meta.append(date,state);
-   article.append(meta,text);
-   return article;
+   entry.append(meta,text);
+   entry.addEventListener('click',()=>{
+    browsingBroadcastHistory=true;
+    broadcasts=archivedBroadcasts;
+    showBroadcast(notice.id);
+    setBroadcastHistoryView(false);
+    historyToggle.focus({preventScroll:true});
+   });
+   return entry;
   }));
-   if(!archivedBroadcasts.length)list.textContent=t('broadcast.empty');
-  }
+  if(!archivedBroadcasts.length)inlineHistory.textContent=t('broadcast.empty');
  }
  function minimizeBroadcast(minimized,animate=false){
   const before=animate?broadcastPanel.getBoundingClientRect():null;
@@ -1732,8 +1817,8 @@
   updateBroadcastHeading();
   if(changed&&historyView.hidden)transitionBroadcastView();
  }
- let broadcastFeedSeen=false, broadcastGlowTimer, broadcastSound;
- function renderBroadcast(payload,gameRunning,soundAvailable){
+ let broadcastFeedSeen=false, broadcastGlowTimer;
+ function renderBroadcast(payload,gameRunning){
   let feed;
   try {feed=JSON.parse(payload);}catch {}
   const entries=feed?.announcements??feed?.announcement??feed;
@@ -1761,11 +1846,7 @@
    broadcastPanel.setAttribute('data-new-broadcast','');
    clearTimeout(broadcastGlowTimer);
    broadcastGlowTimer=setTimeout(()=>broadcastPanel.removeAttribute('data-new-broadcast'),12000);
-   if(soundAvailable){
-    broadcastSound??=new Audio('/broadcast-notification.mp3');
-    broadcastSound.currentTime=0;
-    broadcastSound.play().catch(()=>{});
-   }
+   send('play-broadcast-sound');
    return;
   }
   const newest=broadcasts[0]?.id;
@@ -1802,10 +1883,39 @@
  const realmPanel=root.querySelector('#realm-status-panel');
  const realmToggle=root.querySelector('[data-realm-toggle]');
  const realmMessage=realmPanel.querySelector('[data-realm-status-message]');
+ const realmRefreshMs=60*1000;
+ const realmStaleMs=30*60*1000;
+ let realmTimer;
  let realmPending=false;
+ let realmSample=null;
+ let realmRefreshFailed=false;
+ function updateRealmMessage(){
+  if(!realmSample){
+   realmMessage.textContent=realmPending?t('common.loading'):'Status unavailable';
+   return;
+  }
+  const timestamp=Date.parse(realmSample.timestamp);
+  const checked=new Date(timestamp).toLocaleString(document.documentElement.lang,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const stale=realmRefreshFailed||Date.now()-timestamp>=realmStaleMs;
+  const message='Last checked '+checked+(stale?' · Stale':'')+(realmRefreshFailed?' · Refresh failed':'');
+  if(realmMessage.textContent!==message)realmMessage.textContent=message;
+ }
+ function requestRealmStatus(){
+  if(realmPending)return;
+  realmPending=true;
+  updateRealmMessage();
+  send('realm-status');
+ }
  function setRealmPanel(open){
+  clearInterval(realmTimer);
   realmPanel.hidden=!open;
   realmToggle.setAttribute('aria-expanded',String(open));
+  if(!open)return;
+  requestRealmStatus();
+  realmTimer=setInterval(()=>{
+   requestRealmStatus();
+   updateRealmMessage();
+  },realmRefreshMs);
  }
  realmToggle.addEventListener('click',()=>{
   const opening=realmPanel.hidden;
@@ -1815,26 +1925,27 @@
   forumPatchButton.setAttribute('aria-expanded','false');
   patchPanelOpen=false;
   refreshPlayButton();
-  if(realmPending)return;
-  realmPending=true;
-  realmMessage.textContent=t('common.loading');
-  send('realm-status');
  });
  function renderRealmStatus(payload){
   realmPending=false;
   let sample;
   try {sample=JSON.parse(payload)?.sample;}catch {}
   const timestamp=Date.parse(sample?.timestamp);
-  const age=Date.now()-timestamp;
-  const fresh=Number.isFinite(age)&&age>=-60000&&age<=30*60000;
+  const hasReading=sample?.realms&&Object.values(sample.realms).some(state=>state==='online'||state==='offline')||
+   ['responsive','unresponsive'].includes(sample?.auth)||sample?.tcp==='unreachable';
+  realmRefreshFailed=!hasReading||!Number.isFinite(timestamp)||timestamp>Date.now()+60000||
+   (realmSample!==null&&timestamp<Date.parse(realmSample.timestamp));
+  if(!realmRefreshFailed)realmSample=sample;
+  updateRealmMessage();
+  if(realmRefreshFailed)return;
   const realmNames={cthun:'C’Thun',nzoth:'N’Zoth',yshaarj:'Y’Shaarj'};
-  const realms=Object.keys(realmNames).map(realm=>fresh?sample.realms?.[realm]:null);
+  const realms=Object.keys(realmNames).map(realm=>sample.realms?.[realm]);
   const offlineNames=Object.values(realmNames).filter((_,index)=>realms[index]==='offline');
   const online=realms.filter(state=>state==='online').length;
   const offline=realms.filter(state=>state==='offline').length;
   const realmState=online===3?'online':offline===3?'offline':offline>0?'degraded':'unknown';
-  const latency=fresh&&Number.isFinite(sample.latency_ms)&&sample.latency_ms>=0?Math.round(sample.latency_ms):null;
-  const authState=!fresh?'unknown':sample.auth==='responsive'?
+  const latency=Number.isFinite(sample.latency_ms)&&sample.latency_ms>=0?Math.round(sample.latency_ms):null;
+  const authState=sample.auth==='responsive'?
    latency===null?'unknown':latency>=500?'degraded':'online':
    sample.auth==='unresponsive'||sample.tcp==='unreachable'?'offline':'unknown';
   const rate=latency===null?'':new Intl.NumberFormat(document.documentElement.lang||undefined).format(latency)+' ms';
@@ -1846,7 +1957,6 @@
   authIndicator.dataset.state=authState;
   authIndicator.textContent=authState==='online'?'Responsive · '+rate:authState==='degraded'?'Slow response · '+rate:
    authState==='offline'?'Unavailable':'Status unknown';
-  realmMessage.textContent=fresh?'Last checked '+new Date(timestamp).toLocaleTimeString(document.documentElement.lang,{timeStyle:'short'}):'Status unavailable';
  }
  const forumPatchButton=root.querySelector('[data-play-forum="patch"]');
  forumPatchButton.setAttribute('aria-expanded','false');
@@ -1907,6 +2017,7 @@
   folderSummary.title=folderSummary.textContent;
  }
  const playButton=root.querySelector('[data-play]');
+ let gameRunning=false;
  const playStatus=root.querySelector('[data-play-status]');
  const gameRevision=root.querySelector('[data-game-revision]');
  const playLabel=playButton.querySelector('[data-play-label]');
@@ -1937,6 +2048,7 @@
  let patchEta=-1,patchDone=0,patchTotal=0,patchStopping=false,patchStopped=false,patchUpdateStopped=false,patchPhase='preparing',renderedPatchFiles;
  function openPatchDetails(){
   forumPatch.hidden=true;forumPatchButton.setAttribute("aria-expanded","false");
+  setRealmPanel(false);
   patchPanelOpen=true;refreshPlayButton();patchCloseButton.focus();
  }
  patchOpenButton.addEventListener('click',openPatchDetails);
@@ -1999,6 +2111,7 @@
  });
  function startPatchDetails(message){
   forumPatch.hidden=true;forumPatchButton.setAttribute('aria-expanded','false');
+  setRealmPanel(false);
   patchPanelOpen=true;patchResult='';patchStopped=false;patchUpdateStopped=false;patchStopping=false;
   patchDone=0;patchTotal=0;patchEta=-1;patchError='';patchMessage=message;
   patchActivity.closest('details').open=true;logPatch(message);refreshPlayButton();patchCloseButton.focus();
@@ -2194,7 +2307,63 @@
  const savedClient=localStorage.getItem('launcher-client');
  let defaultLaunchClient=!savedClient||savedClient==='auto';
  if([...launchClient.options].some(item=>item.value===savedClient))launchClient.value=savedClient;
+ const preflightDialog=root.querySelector('[data-preflight]');
+ const preflightPlay=preflightDialog.querySelector('[data-preflight-play]');
+ let preflightIssues=[];
+ let reviewingPreflightFix=false;
+ function checkPreflight(){
+  if(confirmedFolder&&confirmedFolder===gameField.value)
+   send('check-preflight',{game:confirmedFolder,client:launchClient.value});
+ }
+ function preflightCount(){
+  const errors=preflightIssues.filter(issue=>issue.Required).length;
+  const warnings=preflightIssues.length-errors;
+  return [errors&&errors+(errors===1?' error/conflict':' errors/conflicts'),warnings&&warnings+(warnings===1?' warning':' warnings')].filter(Boolean).join(' · ');
+ }
+ function showPreflight(){
+  const rows=preflightIssues.map(issue=>{
+   const row=document.createElement('div');row.className='preflight-issue';
+   const label=document.createElement('div');
+   const title=document.createElement('strong');title.textContent=issue.Title;
+   const detail=document.createElement('p');detail.className='muted';detail.textContent=issue.Detail;
+   const severity=document.createElement('small');severity.className='preflight-severity';severity.textContent=issue.Required?'Required':'Warning';
+   label.append(severity,title,detail);row.append(label);
+   if(issue.Action){
+    const fix=document.createElement('button');fix.type='button';fix.textContent=issue.Action;
+    fix.onclick=()=>{
+     preflightDialog.close();
+     if(issue.Mod){
+      reviewingPreflightFix=true;
+      send('apply-client-mods',{game:confirmedFolder,changes:{[issue.Mod]:issue.Enable}});
+     }else if(folderSettings.hidden)settingsButton.click();
+    };
+    row.append(fix);
+   }else if(!issue.Required){
+    const skip=document.createElement('button');skip.type='button';skip.textContent='Skip camera fix';
+    skip.onclick=()=>{
+     severity.textContent='Warning acknowledged';
+     skip.textContent='Skipped';skip.disabled=true;
+     preflightPlay.textContent='Play Now';
+    };
+    row.append(skip);
+   }
+   return row;
+  });
+  preflightDialog.querySelector('[data-preflight-list]').replaceChildren(...rows);
+  preflightDialog.querySelector('[data-preflight-summary]').textContent=preflightCount()||'Ready to play';
+  preflightPlay.disabled=preflightIssues.some(issue=>issue.Required);
+  preflightPlay.textContent=preflightIssues.some(issue=>!issue.Required)?'Play Anyway':'Play Now';
+  if(!preflightDialog.open)preflightDialog.showModal();
+ }
+ preflightDialog.querySelector('[data-preflight-close]').onclick=()=>preflightDialog.close();
+ preflightPlay.onclick=()=>{
+  preflightDialog.close();
+  send('play',{game:confirmedFolder,client:launchClient.value,acceptWarnings:true});
+ };
  launchClient.addEventListener('change',()=>{
+  preflightIssues=[];
+  checkPreflight();
+  refreshPlayButton();
   defaultLaunchClient=launchClient.value==='auto';
   localStorage.setItem('launcher-client',launchClient.value);
  });
@@ -2216,8 +2385,8 @@
   const showRevisionChange=Boolean(ready&&patch?.Revision&&(update||patchApplying));
   gameRevision.hidden=!showRevisionChange;
   if(showRevisionChange)gameRevision.replaceChildren(t('patch.revision')+' · ',versionChange(patch.CurrentRevision||t('unknown'),patch.Revision));
-  playButton.disabled=!ready||operationBusy||checking||patchChecking||patchBusy;
-  playLabel.textContent=t(patchApplying?'updating':patchVerifying?'verifying':patchChecking||checking?'checking':
+  playButton.disabled=!gameRunning&&(!ready||operationBusy||checking||patchChecking||patchBusy);
+  playLabel.textContent=gameRunning?'Return to Game':t(patchApplying?'updating':patchVerifying?'verifying':patchChecking||checking?'checking':
    update?(patchUpdateStopped?'patch.resume':'update'):'play.now');
   patchPanel.hidden=!ready||!patchPanelOpen;
   patchResultNotesLink.hidden=patchBusy||patchResult!=='patch.complete';
@@ -2257,13 +2426,16 @@
     row.append(name,reason,size);return row;
    }));}
   }
-  showPlayStatus(t(!ready?'play.folder':
+  const playStatus=t(!ready?'play.folder':
    patchApplying?'play.updating':patchVerifying?'play.verifying':patchChecking?'play.checking':update?'play.update':checking?'play.checking':
-   canPlay?'play.ready':'play.patchUnavailable'),canPlay);
+   canPlay?'play.ready':'play.patchUnavailable');
+  const showPreflightCount=canPlay&&!patchChecking&&!patchBusy&&preflightIssues.length>0;
+  showPlayStatus(gameRunning?'Game running':showPreflightCount?preflightCount():playStatus,gameRunning||(canPlay&&!showPreflightCount&&!patchChecking&&!patchBusy));
   refreshSidebarDownload();
  }
  playButton.addEventListener('click',()=>{
   if(playButton.disabled)return;
+  if(gameRunning){send('focus-game');return;}
   if(patch?.State==='available'){
    if(form.dataset.page!=='play')root.querySelector('[data-tab="play"]').click();
    patchApplying=true;patchPhase='preparing';
@@ -3401,9 +3573,9 @@
  const dependencies = {{DEPENDENCIES}};
  const componentsPage=root.querySelector('[data-components]');
  const catalogNames=new Set([...checks.map(input=>input.value),...auctionChoices.map(option=>option.value)]);
- function bulkKeys(){
-  const registered=installedAddons.filter(addon=>!modNames.has(addon.CatalogName)&&(addonView==='installed'||addon.CatalogName)).map(addonKey);
-  const keys=addonView==='installed'?registered:[...registered,...[...catalogNames].filter(name=>
+ function bulkKeys(view=addonView){
+  const registered=installedAddons.filter(addon=>!modNames.has(addon.CatalogName)&&(view==='installed'||addon.CatalogName)).map(addonKey);
+  const keys=view==='installed'?registered:[...registered,...[...catalogNames].filter(name=>
    installedStatuses[name]&&!modNames.has(name)&&(removableComponents.has(name)||name==="Rook's RaidVisuals"))];
   return [...new Set(keys)].filter(addonUpdatePending);
  }
@@ -3465,7 +3637,12 @@
    t(!confirmedFolder?'play.folder':checkingUpdates?'addons.updateCheck':'addons.noUpdates');
   status.textContent=addonSummary;
  }
+ const playAddonUpdates=root.querySelector('[data-play-addon-updates]');
  function count(writeStatus=true) {
+  const updates=confirmedFolder===gameField.value?new Set([...bulkKeys('installed'),...bulkKeys('recommended')]).size:0;
+  const updateLabel=updates?t(updates===1?'addons.oneUpdate':'addons.updateCount',updates):'';
+  if(playAddonUpdates.textContent!==updateLabel)playAddonUpdates.textContent=updateLabel;
+  playAddonUpdates.hidden=!updates;
   const addonsPage=form.dataset.page==='components';
   if(!addonsPage)addonStatusView=undefined;
   submitButton.dataset.selectedAddonUpdate='false';
@@ -3733,7 +3910,7 @@
   confirmed:installReview.returnValue==='install'&&validReviewConfirmation(),confirmation:reviewInput.value
  }));
  bridge.addEventListener('message',({data})=>{
-  if(data.serverBroadcast!==undefined)renderBroadcast(data.serverBroadcast,data.broadcastGameRunning,data.broadcastSoundAvailable);
+  if(data.serverBroadcast!==undefined)renderBroadcast(data.serverBroadcast,data.broadcastGameRunning);
   if(data.realmStatus!==undefined)renderRealmStatus(data.realmStatus);
   if(data.playForum&&!data.playForum.news){
    latestPatches=data.playForum.entries;
@@ -3741,6 +3918,7 @@
    showLatestPatches();
   }
   if(data.playForum?.news){
+   newsRefresh.disabled=false;
    const panel=forumNews;
    const forumStatus=panel.querySelector("[data-play-forum-status]");
    const forumItems=panel.querySelector("[data-play-forum-items]");
@@ -3778,7 +3956,7 @@
     resetTweaks();
     mpqPending=false;mpqFiles=null;mpqDiscoverEntries=[];
     showMpqFiles();showMpqCatalog();showMpqStatus('');
-    clientModStates={};modPending.clear();displayFixPromptShown=false;
+    clientModStates={};modPending.clear();displayFixPromptShown=false;preflightIssues=[];reviewingPreflightFix=false;
     patch=null;patchChecking=false;patchTime=0;patchError='';patchPanelOpen=false;patchResult='';
     patchStopped=false;patchUpdateStopped=false;patchActivity.replaceChildren();
     showPatchNotes(null,false);
@@ -3826,6 +4004,7 @@
    for(const [name,enabled] of modPending)if(Boolean(clientModStates[name]?.Enabled)===enabled)modPending.delete(name);
    if(defaultLaunchClient)launchClient.value='auto';
    installedAddons=data.addons||[];
+   checkPreflight();
    benillaInstalled=Boolean(data.benillaInstalled);
    refreshExperimental();
    scanPath=data.scanPath;
@@ -3937,7 +4116,17 @@
   if(data.patchError!==undefined){patchError=data.patchError;logPatch(patchError);}
   if(data.patchApplying!==undefined||data.patchVerifying!==undefined||data.patchMessage!==undefined||data.patchError!==undefined||
      data.patchPhase!==undefined||data.patchDone!==undefined||data.patchTotal!==undefined||data.patchEta!==undefined)refreshPlayButton();
-  if(data.playStatus!==undefined)showPlayStatus(data.playStatus,data.playStatus==='Game started'||data.playStatus==='Game already running');
+  if(data.preflight&&data.preflightGame===confirmedFolder&&data.preflightClient===launchClient.value){
+   preflightIssues=data.preflight;
+   refreshPlayButton();
+   if(data.openPreflight||(reviewingPreflightFix&&!foregroundBusy))showPreflight();
+   reviewingPreflightFix=false;
+  }
+  if(data.gameRunning!==undefined&&gameRunning!==data.gameRunning){
+   gameRunning=data.gameRunning;
+   refreshPlayButton();
+  }
+  if(!gameRunning&&data.playStatus!==undefined)showPlayStatus(data.playStatus,data.playStatus==='Game started'||data.playStatus==='Game already running');
   if(data.updateComponent&&data.updateGame===gameField.value){
    const {key,identity,version}=data.updateComponent;
    availableUpdates[key]=true;
@@ -4082,6 +4271,7 @@
   } else if(data.status!==undefined)detail.hidden=true;
   if(data.modsApplied){if(data.clientMods)clientModStates=data.clientMods;modPending.clear();renderModSwitches();count(false);}
   if(data.actionError){
+   reviewingPreflightFix=false;
    if(mpqPending){mpqPending=false;showMpqStatus(data.actionError);refreshMpqPanel();}
    detail.hidden=true;
    actionError.querySelector('[data-action-error-message]').textContent=data.actionError;
@@ -4089,6 +4279,7 @@
   }
  });
  bindLauncherLocale(root,()=>{
+  newsRefresh.title=t("refresh");newsRefresh.setAttribute("aria-label",newsRefresh.title);
   if(!broadcastPanel.hidden)showBroadcast(broadcastId);minimizeBroadcast(broadcastBody.hidden);renderBroadcastHistory();
   if(latestPatches.length)showLatestPatches();
   refreshTweakAvailability();
@@ -4115,7 +4306,10 @@
  refreshPresence();
  setInterval(()=>checkUpdates(true),30*60*1000);
  setInterval(()=>checkGamePatch(),20000);
- window.addEventListener('focus',()=>checkGamePatch());
+ const checkGameRunning=()=>send('game-running');
+ setInterval(checkGameRunning,3000);
+ window.addEventListener('focus',()=>{checkGamePatch();checkGameRunning();});
+ checkGameRunning();
  send('ready');
  loadBroadcast();
  setInterval(loadBroadcast,60000);

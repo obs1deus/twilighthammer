@@ -54,7 +54,7 @@ internal static class OctoPatchNotes {
     internal static OctoPatchNotesInfo[] Latest(bool news) {
         string board=DownloadPage(news?NewsUrl:BoardUrl);
         if(!IsUtcForum(board))return new OctoPatchNotesInfo[0];
-        var topics=ReadTopics(board,!news).OrderByDescending(topic=>topic.Published).Take(news?6:3).ToArray();
+        var topics=ReadTopics(board,!news).Where(topic=>!news||topic.Id!="4215").OrderByDescending(topic=>topic.Published).Take(news?6:3).ToArray();
         return topics.AsParallel().AsOrdered().WithDegreeOfParallelism(3).Select(topic=>{
             string url=TopicUrl+topic.Id;
             OctoPatchNotesInfo patch=null;
