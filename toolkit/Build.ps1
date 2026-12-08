@@ -47,6 +47,10 @@ foreach($asset in @('LauncherHero.jpg','LauncherHorde.jpg','LauncherOcto.jpg','L
     'LauncherNzoth.jpg','LauncherTurtle.jpg','LauncherHammers.png','OctoWoWLogo.webp','CommunityChronicle.webp','CommunityLootline.svg','CommunityOctoBot.png')){
     $options+="/resource:$(Join-Path $PSScriptRoot $asset),$asset"
 }
+$broadcastAudio=Join-Path $PSScriptRoot 'BroadcastNotification.mp3'
+if(Test-Path -LiteralPath $broadcastAudio -PathType Leaf){
+    $options+="/resource:$broadcastAudio,BroadcastNotification.mp3"
+}
 Get-ChildItem (Join-Path $PSScriptRoot 'Icons') -Filter '*.jpg' -File | ForEach-Object {
     $options+="/resource:$($_.FullName),icons.$($_.Name)"
 }

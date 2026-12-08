@@ -369,6 +369,72 @@
  }
  #th-toolkit .patch-notes-header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:5px 12px}
  #th-toolkit .patch-notes-header h2{font-size:16px;letter-spacing:0}
+ #th-toolkit .server-broadcast{display:none}
+ #th-toolkit .shell:has(>form[data-page=play]) .server-broadcast:not([hidden]){
+  display:grid;position:absolute;z-index:2;grid-row:1 / 2;grid-column:1 / 2;inset-block-start:0;inset-inline-start:0;width:min(620px,100%);max-height:max(120px,calc(100% - 16px));grid-template-rows:auto minmax(0,1fr);box-sizing:border-box;
+  gap:5px;padding:10px 12px;border:1px solid var(--gold);border-inline-start-width:4px;
+  border-radius:8px;background:color-mix(in srgb,var(--raised) 72%,transparent);backdrop-filter:blur(8px);color:var(--ink);box-shadow:0 6px 20px #0005
+ }
+ #th-toolkit .shell:has(>form[data-page=play])>.launcher-hero{position:relative}
+ #th-toolkit #server-broadcast-body{min-height:0;overflow:auto}
+ #th-toolkit .shell:has(>form[data-page=play]) .server-broadcast.is-ticker:not([hidden]){
+  grid-area:auto;inset:auto 0 0;width:auto;max-height:none;padding:0;overflow:hidden;border:0;border-top:1px solid var(--line);border-radius:0
+ }
+ #th-toolkit .server-broadcast.is-ticker .server-broadcast-head{display:none}
+ #th-toolkit .broadcast-ticker:not([hidden]){display:flex;align-items:center;gap:10px;min-width:0;width:100%;text-align:start;background:transparent;color:var(--ink);border:0}
+ #th-toolkit .server-broadcast button.broadcast-ticker:enabled:not([aria-disabled=true]):is(:hover,:focus-visible){outline:none;box-shadow:none;border-color:transparent;background:transparent}
+ #th-toolkit .server-broadcast.is-ticker:has(.broadcast-ticker:is(:hover,:focus-visible)){border-color:var(--gold)}
+ #th-toolkit .broadcast-ticker strong{flex:none;color:var(--gold)}
+ #th-toolkit .broadcast-ticker-track{min-width:0;flex:1;overflow:hidden;container-type:inline-size;white-space:nowrap}
+ #th-toolkit .broadcast-ticker-track span{display:inline-block}
+ @media(prefers-reduced-motion:no-preference){
+  #th-toolkit .broadcast-ticker-track span{animation:broadcast-crawl 34s linear infinite}
+  #th-toolkit .broadcast-ticker:is(:hover,:focus-visible) .broadcast-ticker-track span{animation-play-state:paused}
+ }
+ @keyframes broadcast-crawl{from{transform:translateX(100cqw)}to{transform:translateX(-100%)}}
+ #th-toolkit .floating-tip.is-broadcast-tip{background:var(--raised);color:var(--ink);border-color:var(--line)}
+ #th-toolkit .server-broadcast[data-new-broadcast]:not(.is-ticker){
+  box-shadow:0 0 18px color-mix(in srgb,var(--gold) 60%,transparent),0 6px 20px #0005
+ }
+ @media(prefers-reduced-motion:no-preference){
+  #th-toolkit .server-broadcast[data-new-broadcast]:not(.is-ticker){animation:broadcast-glow 1.3s ease-in-out 3 alternate}
+ }
+ @keyframes broadcast-glow{
+  from{box-shadow:0 0 8px color-mix(in srgb,var(--gold) 30%,transparent)}
+  to{box-shadow:0 0 24px color-mix(in srgb,var(--gold) 75%,transparent)}
+ }
+ #th-toolkit .server-broadcast-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--gold)}
+ #th-toolkit .server-broadcast-head button{padding:2px 8px;background:var(--surface);border-color:var(--line);color:var(--ink)}
+ #th-toolkit .server-broadcast p{margin:0;white-space:pre-line;overflow-wrap:anywhere;max-height:30vh;overflow-y:auto}
+ #th-toolkit .server-broadcast-meta,#th-toolkit .server-broadcast-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+ #th-toolkit .server-broadcast-pages:not([hidden]){display:inline-flex;align-items:center;gap:6px;padding-inline-end:8px;border-inline-end:1px solid var(--line);font-size:12px;font-variant-numeric:tabular-nums}
+ #th-toolkit .server-broadcast-actions button:disabled{cursor:default}
+ #th-toolkit .server-broadcast time,#th-toolkit .server-broadcast small{color:var(--subtle);font-size:12px}
+ #th-toolkit [data-view-broadcasts]{display:none}
+ #th-toolkit .shell:has(>form[data-page=play]) .launcher-hero>[data-view-broadcasts]:not([hidden]){
+  display:inline-flex;position:absolute;grid-row:1 / 2;grid-column:1 / 2;inset-block-start:0;inset-inline-start:0;background:var(--raised);color:var(--gold);border-color:var(--line)
+ }
+ #th-toolkit .server-broadcast [data-broadcast-history-toggle]{margin-top:8px;padding:4px 8px;font-size:12px;background:var(--surface);border-color:var(--line);color:var(--gold)}
+ #th-toolkit .server-broadcast [data-broadcast-history-toggle]:hover{border-color:var(--gold)}
+ #th-toolkit .server-broadcast-head [data-broadcast-dismiss]:not([hidden]){display:grid;place-items:center;width:29px;height:27px;padding:0}
+ #th-toolkit .server-broadcast-head [data-broadcast-dismiss] svg{display:block;width:19px;height:19px}
+ #th-toolkit .broadcast-history-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+ #th-toolkit .broadcast-history-state{font-size:11px;color:var(--subtle)}
+ #th-toolkit .broadcast-history-state[data-unread]{color:var(--gold);font-weight:650}
+ #th-toolkit [data-inline-broadcast-history] button{display:grid;gap:4px;width:100%;text-align:start;margin-block:4px;background:var(--surface);color:var(--ink);border-color:var(--line)}
+ #th-toolkit [data-inline-broadcast-history]{min-height:0}
+ #th-toolkit [data-inline-broadcast-history] button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #th-toolkit [data-broadcast-history]{margin-bottom:10px}
+ #th-toolkit [data-broadcast-history-list] article{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+ #th-toolkit [data-broadcast-history-list] p{white-space:pre-line;overflow-wrap:anywhere}
+ #th-toolkit .server-broadcast small{display:block;margin-top:8px}
+ #th-toolkit .realm-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
+ #th-toolkit .realm-status-grid li{display:grid;gap:4px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+ #th-toolkit .realm-state{font-size:12px;color:var(--subtle)}
+ #th-toolkit .realm-state::before{content:'';display:inline-block;width:7px;height:7px;margin-inline-end:6px;border-radius:50%;background:currentColor}
+ #th-toolkit .realm-state[data-state=online]{color:#78cd98}
+ #th-toolkit .realm-state[data-state=degraded]{color:#edc475}
+ #th-toolkit .realm-state[data-state=offline]{color:#f39799}
  #th-toolkit [data-forum-patch] .patch-notes-header{align-items:center;justify-content:flex-start;gap:6px 12px}
  #th-toolkit .patch-date-select{display:flex;flex-wrap:wrap;gap:6px}
  #th-toolkit .patch-date-select button{padding:4px 9px;font-size:12px}
@@ -862,6 +928,15 @@
  <div class="splash" aria-hidden="true"><span class="splash-mark"><img class="launcher-emblem" src="/launcher-hammers.png" alt="" width="102" height="102"></span><span class="splash-title">Twilight Hammer Launcher</span></div>
  <section class="shell" aria-label="Twilight Hammer Launcher installer preview">
   <header class="launcher-hero"><div class="window-actions"><label class="language-picker"><svg class="launcher-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><select data-launcher-language aria-label="Language"></select></label><button type="button" data-window="minimize" aria-label="Minimize" title="Minimize">−</button><button type="button" data-window="close" aria-label="Close" title="Close">×</button></div>
+   <button type="button" data-view-broadcasts data-i18n="broadcast.view">View Broadcasts</button>
+   <aside class="server-broadcast" data-server-broadcast hidden aria-labelledby="broadcast-heading">
+    <div class="server-broadcast-head">
+     <div class="server-broadcast-meta"><strong id="broadcast-heading" data-i18n="broadcast.latest">Latest Server Broadcast</strong><time data-broadcast-time></time></div>
+     <div class="server-broadcast-actions"><button type="button" data-broadcast-back data-i18n="broadcast.back" hidden>Back to Broadcast</button><span class="server-broadcast-pages" data-broadcast-pages hidden><button type="button" data-broadcast-prev aria-label="Newer broadcast">&#8249;</button><span data-broadcast-position role="status"></span><button type="button" data-broadcast-next aria-label="Older broadcast">&#8250;</button></span><button type="button" data-broadcast-minimize aria-controls="server-broadcast-body" aria-expanded="true" aria-label="Minimize server broadcast">&#8722;</button><button type="button" data-broadcast-dismiss aria-label="Mark as Read" title="Mark as Read"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button></div>
+    </div>
+    <button type="button" class="broadcast-ticker" data-broadcast-ticker aria-label="Expand server broadcast" hidden><strong data-i18n="broadcast.list">Server Broadcasts</strong><span class="broadcast-ticker-track"><span data-ticker-text></span></span></button>
+    <div id="server-broadcast-body"><div data-broadcast-detail><p data-broadcast-text></p><small data-i18n="broadcast.note">Updates from the OctoWoW team about server status, events and other changes not on the forum.</small></div><div id="broadcast-history-view" hidden><small data-i18n="broadcast.historyHint">Select a broadcast to read the full notice. History covers the past 14 days.</small><div data-inline-broadcast-history></div></div><button type="button" data-broadcast-history-toggle aria-controls="broadcast-history-view" aria-expanded="false" data-i18n="broadcast.history">View Broadcast History</button></div>
+   </aside>
    <div class="hero-content">
     <h1><img class="octowow-logo" src="/octowow-logo.webp" alt="OctoWoW"></h1>
     <div class="hero-status">
@@ -872,6 +947,8 @@
     <div class="patch-controls">
      <button type="button" data-play-forum="patch" data-i18n="patch.latest">Latest Patch Highlights</button>
 
+     <button type="button" data-realm-toggle aria-expanded="false" aria-controls="realm-status-panel">Realm Status</button>
+
      <button type="button" data-patch-verify disabled aria-controls="game-file-details">Verify Files</button>
      <button type="button" data-patch-open hidden aria-controls="game-file-details">Game file details</button>
     </div>
@@ -880,6 +957,17 @@
     <div class="patch-notes-header"><h2 id="game-patch-notes-heading">What’s new</h2><span data-patch-notes-title hidden></span></div>
     <div class="patch-notes-body"><p data-patch-notes-status role="status" hidden></p><ul class="patch-note-highlights" data-patch-notes-highlights hidden></ul></div>
     <div class="patch-notes-footer"><a class="addon-source-link patch-forum-button" data-patch-notes-link href="https://octowow.st/forum/viewforum.php?f=4" target="_blank" rel="noopener noreferrer">Browse patch notes ↗</a><button type="button" data-patch-notes-details aria-controls="game-file-details">Download details</button></div>
+   </section>
+   <section class="patch-notes" id="realm-status-panel" aria-labelledby="realm-status-heading" hidden>
+    <div class="patch-notes-header"><h2 id="realm-status-heading">Realm Status</h2></div>
+    <div class="patch-notes-body">
+     <ul class="realm-status-grid">
+      <li><strong>Realms</strong><span class="realm-state" data-realm-health>Unknown</span></li>
+      <li><strong>Authentication</strong><span class="realm-state" data-auth-health>Unknown</span></li>
+     </ul>
+     <p data-realm-status-message role="status"></p>
+    </div>
+    <div class="patch-notes-footer"><a class="addon-source-link patch-forum-button" href="https://equadis.dev/octobot/status/" target="_blank" rel="noopener noreferrer">OctoBot Status ↗</a></div>
    </section>
    <section class="patch-notes" data-forum-patch aria-label="Latest Patch Highlights" hidden>
     <div class="patch-notes-header"><h2 data-i18n="patch.latest">Latest Patch Highlights</h2><div class="patch-date-select" data-patch-dates role="group" aria-label="Patch dates"></div></div>
@@ -940,11 +1028,12 @@
      <a class="community-tool" style="--tool-accent:#38e77d" href="https://octowow-status.shunrai.workers.dev/" target="_blank" rel="noopener noreferrer"><span class="community-tool-mark" aria-hidden="true">🐙</span><span><strong>OctoWoW Status</strong><small data-i18n="community.status">Check live realm availability and uptime history.</small></span><span aria-hidden="true">↗</span></a>
      <a class="community-tool" style="--tool-accent:#e1b770" href="https://turtlelootline.com/" target="_blank" rel="noopener noreferrer"><span class="community-tool-mark" aria-hidden="true"><img src="/communitylootline.svg" alt=""></span><span><strong>TurtleLootline</strong><small data-i18n="community.gear">Plan your gear and build characters for OctoWoW.</small></span><span aria-hidden="true">↗</span></a>
      <a class="community-tool" style="--tool-accent:#83c7e5" href="https://equadis.github.io/OctoBot/" target="_blank" rel="noopener noreferrer"><span class="community-tool-mark" aria-hidden="true"><img src="/communityoctobot.png" alt=""></span><span><strong>OctoBot</strong><small data-i18n="community.octobot">Explore gear, talents, a 3D dressing room, realm data, and the auction house.</small></span><span aria-hidden="true">↗</span></a>
+     <a class="community-tool" style="--tool-accent:#f6a755" href="https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/download/" target="_blank" rel="noopener noreferrer"><span class="community-tool-mark" aria-hidden="true">&#9729;</span><span><strong>Cloudflare One</strong><small data-i18n="community.cloudflare">A Windows Zero Trust client that routes traffic through Cloudflare and may help with OctoWoW connection issues.</small></span><span aria-hidden="true">↗</span></a>
     </div>
    </section>
    <section class="experimental-page" data-forum-news aria-labelledby="news-title" hidden>
     <div class="news-heading"><h2 id="news-title" data-i18n="news.title">News</h2><a class="addon-source-link" href="https://octowow.st/forum/viewforum.php?f=2" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6m0-6-8 8m6 0v6H5V7h6"/></svg><span data-i18n="news.forum">All Announcements</span></a></div>
-    <div class="news-scroll">
+    <div class="news-scroll"><details class="news-item" data-broadcast-history><summary data-i18n="broadcast.list">Server Broadcasts</summary><div data-broadcast-history-list></div></details>
      <p class="muted" data-play-forum-status role="status"></p>
      <ul class="news-list" data-play-forum-items></ul>
     </div>
@@ -1270,7 +1359,7 @@
   }
   filterRecommendations();
   showFolderSettings(false);
-  if(mode==='play'){playButton.focus();checkGamePatch(true);}
+  if(mode==='play'){playButton.focus();checkGamePatch(true);loadBroadcast();}
   count(false);
  }));
  function syncTweakRange(range,value){
@@ -1342,6 +1431,7 @@
   const item = hovered || focused;
   tip.hidden = !item || !item.anchor.getClientRects().length;
   if (tip.hidden) return;
+  tip.classList.toggle("is-broadcast-tip",Boolean(item.anchor.closest(".server-broadcast")));
   tip.textContent = typeof item.description==='function'?item.description():item.description;
   const bounds = root.getBoundingClientRect();
   const anchor = item.anchor.getBoundingClientRect();
@@ -1469,15 +1559,300 @@
  }
  function loadForum(panel,news){
   panel.dataset.requested='true';
+  if(news)panel.querySelector('[data-play-forum-items]').replaceChildren();
   const status=panel.querySelector('[data-play-forum-status]');
   status.toggleAttribute('data-loading',true);
   status.textContent=t('common.loading');
   send('play-forum',{news});
  }
+ const broadcastPanel=root.querySelector('[data-server-broadcast]');
+ const broadcastKey='toolkit.dismissedBroadcast';
+ const broadcastHistoryKey='toolkit.broadcastHistory';
+ const broadcastHistory=forumNews.querySelector('[data-broadcast-history]');
+ const broadcastHistoryList=broadcastHistory.querySelector('[data-broadcast-history-list]');
+ let archivedBroadcasts=[];
+ try {const saved=JSON.parse(localStorage.getItem(broadcastHistoryKey));if(Array.isArray(saved))archivedBroadcasts=saved;}catch {}
+ const broadcastReopen=root.querySelector('[data-view-broadcasts]');
+ const inlineHistory=broadcastPanel.querySelector('[data-inline-broadcast-history]');
+ const historyView=broadcastPanel.querySelector('#broadcast-history-view');
+ const broadcastBack=broadcastPanel.querySelector('[data-broadcast-back]');
+ const broadcastDetail=broadcastPanel.querySelector('[data-broadcast-detail]');
+ const historyToggle=broadcastPanel.querySelector('[data-broadcast-history-toggle]');
+ function updateBroadcastHeading(){
+  const historyOpen=!historyView.hidden;
+  const heading=broadcastPanel.querySelector('#broadcast-heading');
+  heading.dataset.i18n=historyOpen?'broadcast.historyTitle':broadcastId===archivedBroadcasts[0]?.id?'broadcast.latest':'broadcast.single';
+  heading.textContent=t(heading.dataset.i18n);
+  broadcastTime.hidden=historyOpen;
+  markBroadcastRead.hidden=historyOpen;
+  broadcastPages.hidden=historyOpen||navigableBroadcasts().length<2;
+ }
+ function transitionBroadcastView(){
+  broadcastBody.scrollTop=0;
+  broadcastDetail.querySelector('p').scrollTop=0;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  broadcastBody.getAnimations().forEach(animation=>animation.cancel());
+  broadcastBody.animate([{opacity:.35,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:170,easing:'ease-out'});
+ }
+ function setBroadcastHistoryView(open){
+  broadcastDetail.hidden=open;
+  historyView.hidden=!open;
+  historyToggle.setAttribute('aria-expanded',String(open));
+  historyToggle.hidden=open;
+  broadcastBack.hidden=!open;
+  updateBroadcastHeading();
+  transitionBroadcastView();
+  drawTooltip();
+ }
+ historyToggle.addEventListener('click',()=>{setBroadcastHistoryView(true);broadcastBack.focus({preventScroll:true});});
+ broadcastBack.addEventListener('click',()=>{setBroadcastHistoryView(false);historyToggle.focus({preventScroll:true});});
+ broadcastReopen.addEventListener('click',()=>{
+  browsingBroadcastHistory=true;
+  broadcasts=archivedBroadcasts;
+  if(broadcasts.length){
+   showBroadcast(broadcasts[0].id);
+   minimizeBroadcast(false);
+   broadcastToggle.focus();
+  }else{
+   showBroadcast(undefined);
+   window.alert(t('broadcast.empty'));
+  }
+ });
+ const broadcastTime=broadcastPanel.querySelector('[data-broadcast-time]');
+ const broadcastBody=broadcastPanel.querySelector('#server-broadcast-body');
+ const broadcastToggle=broadcastPanel.querySelector('[data-broadcast-minimize]');
+ const broadcastTicker=broadcastPanel.querySelector('[data-broadcast-ticker]');
+ const tickerText=broadcastTicker.querySelector('[data-ticker-text]');
+ const markBroadcastRead=broadcastPanel.querySelector('[data-broadcast-dismiss]');
+ const broadcastPages=broadcastPanel.querySelector('[data-broadcast-pages]');
+ const broadcastPrev=broadcastPanel.querySelector('[data-broadcast-prev]');
+ const broadcastNext=broadcastPanel.querySelector('[data-broadcast-next]');
+ const broadcastPosition=broadcastPanel.querySelector('[data-broadcast-position]');
+ let browsingBroadcastHistory=false, broadcastId, broadcasts=[], broadcastCheck=-Infinity;
+ const dismissedBroadcasts=new Set();
+ function formatBroadcastTime(dateTime){
+  const posted=new Date(dateTime);
+  const locale=document.documentElement.lang||undefined;
+  return posted.toLocaleString(locale,{dateStyle:'medium',timeStyle:'short'});
+ }
+ function updateBroadcastTime(){
+  if(broadcastTime.dateTime)broadcastTime.textContent=formatBroadcastTime(broadcastTime.dateTime);
+ }
+ function renderBroadcastHistory(){
+  for(const list of [broadcastHistoryList,inlineHistory]){
+   list.replaceChildren(...archivedBroadcasts.map(notice=>{
+   const article=document.createElement(list===inlineHistory?'button':'article');
+   const date=document.createElement('time');
+   date.dateTime=notice.iso8601;date.textContent=formatBroadcastTime(notice.iso8601);
+   const text=document.createElement(list===inlineHistory?'span':'p');text.textContent=notice.text;
+   if(list===inlineHistory){
+    article.type='button';
+    article.addEventListener('click',()=>{
+     browsingBroadcastHistory=true;
+     broadcasts=archivedBroadcasts;
+     showBroadcast(notice.id);
+     setBroadcastHistoryView(false);
+     historyToggle.focus({preventScroll:true});
+    });
+   }
+   const meta=document.createElement('div');meta.className='broadcast-history-meta';
+   const read=dismissedBroadcasts.has(notice.id);
+   const state=document.createElement('span');state.className='broadcast-history-state';
+   state.toggleAttribute('data-unread',!read);
+   state.textContent=t(read?'broadcast.read':'broadcast.unread');
+   meta.append(date,state);
+   article.append(meta,text);
+   return article;
+  }));
+   if(!archivedBroadcasts.length)list.textContent=t('broadcast.empty');
+  }
+ }
+ function minimizeBroadcast(minimized,animate=false){
+  const before=animate?broadcastPanel.getBoundingClientRect():null;
+  broadcastBody.hidden=minimized;
+  broadcastTicker.hidden=!minimized;
+  broadcastPanel.classList.toggle('is-ticker',minimized);
+  broadcastToggle.setAttribute('aria-expanded',String(!minimized));
+  broadcastTicker.setAttribute('aria-label',t('broadcast.expand'));
+  if(before&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const after=broadcastPanel.getBoundingClientRect();
+   broadcastPanel.getAnimations().forEach(animation=>animation.cancel());
+   broadcastPanel.animate([
+    {transform:'translateY('+(before.top-after.top)+'px)',opacity:.65},
+    {transform:'translateY(0)',opacity:1}
+   ],{duration:320,easing:'cubic-bezier(.2,.75,.3,1)'});
+  }
+ }
+ broadcastToggle.addEventListener('click',()=>{minimizeBroadcast(true,true);broadcastTicker.focus({preventScroll:true});});
+ broadcastTicker.addEventListener('click',()=>{
+  const latest=archivedBroadcasts[0];
+  if(!latest)return;
+  if(!broadcasts.some(notice=>notice.id===latest.id)){
+   browsingBroadcastHistory=true;
+   broadcasts=archivedBroadcasts;
+  }
+  showBroadcast(latest.id);
+  setBroadcastHistoryView(false);
+  minimizeBroadcast(false,true);
+  broadcastToggle.focus({preventScroll:true});
+ });
+ try {
+  const saved=localStorage.getItem(broadcastKey);
+  if(saved)for(const id of saved.startsWith('[')?JSON.parse(saved):[saved])dismissedBroadcasts.add(id);
+ } catch {}
+ function loadBroadcast(){
+  const now=Date.now();
+  if(now-broadcastCheck<60000)return;
+  broadcastCheck=now;
+  send('server-broadcast');
+ }
+ function showBroadcast(id){
+  const notice=broadcasts.find(item=>item.id===id);
+  broadcastPanel.hidden=!notice;
+  broadcastReopen.hidden=Boolean(notice);
+  if(!notice)return;
+  if(!broadcastId)minimizeBroadcast(dismissedBroadcasts.has(id)&&!browsingBroadcastHistory);
+  const changed=broadcastId!==id;
+  broadcastId=id;
+  broadcastTime.dateTime=notice.iso8601;
+  const isRead=dismissedBroadcasts.has(id);
+  markBroadcastRead.disabled=isRead;
+  markBroadcastRead.dataset.tooltip=t(isRead?'broadcast.read':'broadcast.markRead');
+  markBroadcastRead.setAttribute("aria-label",markBroadcastRead.dataset.tooltip);
+  const latestText=archivedBroadcasts[0]?.text.replace(/\s+/g,' ').trim()||'';
+  if(tickerText.textContent!==latestText)tickerText.textContent=latestText;
+  updateBroadcastTime();
+  broadcastPanel.querySelector('[data-broadcast-text]').textContent=notice.text.trim();
+  const navigable=navigableBroadcasts();
+  const index=navigable.indexOf(notice);
+  broadcastPages.hidden=broadcasts.length<2;
+  broadcastPosition.textContent=(index+1)+' / '+navigable.length;
+  broadcastPrev.disabled=index===0;
+  broadcastNext.disabled=index===navigable.length-1;
+  updateBroadcastHeading();
+  if(changed&&historyView.hidden)transitionBroadcastView();
+ }
+ let broadcastFeedSeen=false, broadcastGlowTimer, broadcastSound;
+ function renderBroadcast(payload,gameRunning,soundAvailable){
+  let feed;
+  try {feed=JSON.parse(payload);}catch {}
+  const entries=feed?.announcements??feed?.announcement??feed;
+  const previousNewest=broadcasts[0]?.id;
+  const previousArchived=archivedBroadcasts[0]?.id;
+  const now=Date.now();
+  const incoming=Array.isArray(entries)?entries:[entries];
+  archivedBroadcasts=[...new Map([...archivedBroadcasts,...incoming].filter(notice=>{
+   const age=now-Date.parse(notice?.iso8601);
+   return typeof notice?.id==='string'&&typeof notice.text==='string'&&notice.text.trim()&&age>=-60000&&age<=14*86400000;
+  }).map(notice=>[notice.id,notice])).values()].sort((a,b)=>Date.parse(b.iso8601)-Date.parse(a.iso8601)).slice(0,100);
+  try {localStorage.setItem(broadcastHistoryKey,JSON.stringify(archivedBroadcasts));}catch {}
+  const recent=archivedBroadcasts.filter(notice=>now-Date.parse(notice.iso8601)<=86400000);
+
+  broadcasts=browsingBroadcastHistory?archivedBroadcasts:recent;
+  renderBroadcastHistory();
+  const newestNotice=recent[0];
+  const alert=gameRunning&&broadcastFeedSeen&&newestNotice&&newestNotice.id!==previousArchived&&
+   incoming.some(notice=>notice?.id===newestNotice.id)&&!dismissedBroadcasts.has(newestNotice.id);
+  if(feed)broadcastFeedSeen=true;
+  if(alert){
+   showBroadcast(newestNotice.id);
+   setBroadcastHistoryView(false);
+   minimizeBroadcast(false);
+   broadcastPanel.setAttribute('data-new-broadcast','');
+   clearTimeout(broadcastGlowTimer);
+   broadcastGlowTimer=setTimeout(()=>broadcastPanel.removeAttribute('data-new-broadcast'),12000);
+   if(soundAvailable){
+    broadcastSound??=new Audio('/broadcast-notification.mp3');
+    broadcastSound.currentTime=0;
+    broadcastSound.play().catch(()=>{});
+   }
+   return;
+  }
+  const newest=broadcasts[0]?.id;
+  showBroadcast(!broadcasts.some(item=>item.id===broadcastId)||(newest!==previousNewest&&!browsingBroadcastHistory&&historyView.hidden)?newest:broadcastId);
+ }
+ function navigableBroadcasts(){
+  return broadcasts.filter(item=>item.id===broadcastId||!dismissedBroadcasts.has(item.id));
+ }
+ function stepBroadcast(offset){
+  const navigable=navigableBroadcasts();
+  const index=navigable.findIndex(item=>item.id===broadcastId)+offset;
+  if(navigable[index])showBroadcast(navigable[index].id);
+ }
+ for(const [control,description] of [
+  [broadcastPrev,()=>t('broadcast.newer')],
+  [broadcastNext,()=>t('broadcast.older')],
+  [broadcastToggle,()=>t('broadcast.minimize')],
+  [historyToggle,()=>t('broadcast.history')],
+  [broadcastBack,()=>t('broadcast.back')],
+  [broadcastTicker,()=>t('broadcast.tickerHint')],
+  [markBroadcastRead,()=>t(markBroadcastRead.disabled?'broadcast.read':'broadcast.markRead')]
+ ])bindTooltip(control,control,description);
+ broadcastPrev.addEventListener('click',()=>stepBroadcast(-1));
+ broadcastNext.addEventListener('click',()=>stepBroadcast(1));
+ markBroadcastRead.addEventListener('click',()=>{
+  dismissedBroadcasts.add(broadcastId);
+  renderBroadcastHistory();
+  try {localStorage.setItem(broadcastKey,JSON.stringify([...dismissedBroadcasts].slice(-100)));}catch {}
+  showBroadcast(broadcastId);
+  const allRead=archivedBroadcasts.every(notice=>dismissedBroadcasts.has(notice.id));
+  if(allRead)minimizeBroadcast(true,true);
+  (allRead?broadcastTicker:broadcastToggle).focus({preventScroll:true});
+ });
+ const realmPanel=root.querySelector('#realm-status-panel');
+ const realmToggle=root.querySelector('[data-realm-toggle]');
+ const realmMessage=realmPanel.querySelector('[data-realm-status-message]');
+ let realmPending=false;
+ function setRealmPanel(open){
+  realmPanel.hidden=!open;
+  realmToggle.setAttribute('aria-expanded',String(open));
+ }
+ realmToggle.addEventListener('click',()=>{
+  const opening=realmPanel.hidden;
+  setRealmPanel(opening);
+  if(!opening)return;
+  forumPatch.hidden=true;
+  forumPatchButton.setAttribute('aria-expanded','false');
+  patchPanelOpen=false;
+  refreshPlayButton();
+  if(realmPending)return;
+  realmPending=true;
+  realmMessage.textContent=t('common.loading');
+  send('realm-status');
+ });
+ function renderRealmStatus(payload){
+  realmPending=false;
+  let sample;
+  try {sample=JSON.parse(payload)?.sample;}catch {}
+  const timestamp=Date.parse(sample?.timestamp);
+  const age=Date.now()-timestamp;
+  const fresh=Number.isFinite(age)&&age>=-60000&&age<=30*60000;
+  const realmNames={cthun:'C’Thun',nzoth:'N’Zoth',yshaarj:'Y’Shaarj'};
+  const realms=Object.keys(realmNames).map(realm=>fresh?sample.realms?.[realm]:null);
+  const offlineNames=Object.values(realmNames).filter((_,index)=>realms[index]==='offline');
+  const online=realms.filter(state=>state==='online').length;
+  const offline=realms.filter(state=>state==='offline').length;
+  const realmState=online===3?'online':offline===3?'offline':offline>0?'degraded':'unknown';
+  const latency=fresh&&Number.isFinite(sample.latency_ms)&&sample.latency_ms>=0?Math.round(sample.latency_ms):null;
+  const authState=!fresh?'unknown':sample.auth==='responsive'?
+   latency===null?'unknown':latency>=500?'degraded':'online':
+   sample.auth==='unresponsive'||sample.tcp==='unreachable'?'offline':'unknown';
+  const rate=latency===null?'':new Intl.NumberFormat(document.documentElement.lang||undefined).format(latency)+' ms';
+  const realmIndicator=realmPanel.querySelector('[data-realm-health]');
+  const authIndicator=realmPanel.querySelector('[data-auth-health]');
+  realmIndicator.dataset.state=realmState;
+  realmIndicator.textContent=realmState==='online'?'All realms online':realmState==='offline'?'All realms offline':
+   realmState==='degraded'?offlineNames.join(', ')+' offline · '+online+' of 3 online':'Status unknown';
+  authIndicator.dataset.state=authState;
+  authIndicator.textContent=authState==='online'?'Responsive · '+rate:authState==='degraded'?'Slow response · '+rate:
+   authState==='offline'?'Unavailable':'Status unknown';
+  realmMessage.textContent=fresh?'Last checked '+new Date(timestamp).toLocaleTimeString(document.documentElement.lang,{timeStyle:'short'}):'Status unavailable';
+ }
  const forumPatchButton=root.querySelector('[data-play-forum="patch"]');
  forumPatchButton.setAttribute('aria-expanded','false');
  forumPatchButton.addEventListener('click',()=>{
   const opening=forumPatch.hidden;
+  if(opening)setRealmPanel(false);
   patchPanelOpen=false;
   forumPatch.hidden=!opening;
   forumPatchButton.setAttribute('aria-expanded',String(opening));
@@ -3358,6 +3733,8 @@
   confirmed:installReview.returnValue==='install'&&validReviewConfirmation(),confirmation:reviewInput.value
  }));
  bridge.addEventListener('message',({data})=>{
+  if(data.serverBroadcast!==undefined)renderBroadcast(data.serverBroadcast,data.broadcastGameRunning,data.broadcastSoundAvailable);
+  if(data.realmStatus!==undefined)renderRealmStatus(data.realmStatus);
   if(data.playForum&&!data.playForum.news){
    latestPatches=data.playForum.entries;
    selectedPatch=0;
@@ -3369,8 +3746,16 @@
    const forumItems=panel.querySelector("[data-play-forum-items]");
    const entries=data.playForum.entries;
    forumStatus.removeAttribute('data-loading');
-   forumStatus.textContent=entries.length?"":"Forum posts are unavailable. Open the forum below.";
-   forumItems.replaceChildren(...entries.map(entry=>{
+   forumStatus.textContent=entries.length?'':'Forum announcements could not be loaded. Try again or open All Announcements above.';
+   if(!entries.length){
+    delete panel.dataset.requested;
+    const retry=document.createElement('button');
+    retry.type='button';
+    retry.textContent='Try Again';
+    retry.addEventListener('click',()=>loadForum(panel,true));
+    forumItems.replaceChildren(retry);
+   }
+   if(entries.length)forumItems.replaceChildren(...entries.map(entry=>{
     const item=document.createElement("li");
 
      item.className='news-item';
@@ -3704,6 +4089,7 @@
   }
  });
  bindLauncherLocale(root,()=>{
+  if(!broadcastPanel.hidden)showBroadcast(broadcastId);minimizeBroadcast(broadcastBody.hidden);renderBroadcastHistory();
   if(latestPatches.length)showLatestPatches();
   refreshTweakAvailability();
   showMpqFiles();
@@ -3731,6 +4117,8 @@
  setInterval(()=>checkGamePatch(),20000);
  window.addEventListener('focus',()=>checkGamePatch());
  send('ready');
+ loadBroadcast();
+ setInterval(loadBroadcast,60000);
  function fitWindow(){
   send('fit',{viewport:innerWidth});
  }

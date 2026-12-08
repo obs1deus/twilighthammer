@@ -63,9 +63,19 @@ internal static class ToolkitBrowserRuntime {
 
 internal sealed class RenderedToolkit : Form {
     private static readonly HashSet<string> CommunityToolLinks=new HashSet<string>{
+        "https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/download/",
         "https://octo.chronicleclassic.com/","https://twilighthammer.hccpride.workers.dev/#resets",
         "https://octowow-status.shunrai.workers.dev/","https://turtlelootline.com/","https://equadis.github.io/OctoBot/"
     };
+    private static bool IsOctoWoWRunning() {
+        foreach(string name in new[]{"WoW","WoW_Modernized","WoW_tweaked","Benilla-Octo"}) {
+            var processes=Process.GetProcessesByName(name);
+            foreach(var process in processes)process.Dispose();
+            if(processes.Length>0)return true;
+        }
+        return false;
+    }
+    private const string OctoBotStatus="https://equadis.dev/octobot/status/";
     private const string Portal="https://twilighthammer.hccpride.workers.dev/";
     private const string InterfaceUrl="https://toolkit.internal/";
     private static readonly string GameFolderSetting=Path.Combine(ToolkitBrowserRuntime.LocalData,"game-folder.txt");
@@ -115,7 +125,7 @@ internal sealed class RenderedToolkit : Form {
         };
     }
     private async Task Initialize() {
-        var environment=await CoreWebView2Environment.CreateAsync(null,Path.Combine(ToolkitBrowserRuntime.LocalData,"Browser"));
+        var environment=await CoreWebView2Environment.CreateAsync(null,Path.Combine(ToolkitBrowserRuntime.LocalData,"Browser"),new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required"));
         await browser.EnsureCoreWebView2Async(environment);
         var view=browser.CoreWebView2;
         view.Settings.AreDefaultContextMenusEnabled=false;
@@ -125,7 +135,7 @@ internal sealed class RenderedToolkit : Form {
         view.NavigationStarting+=delegate(object sender,CoreWebView2NavigationStartingEventArgs e){e.Cancel=e.Uri!=InterfaceUrl;};
         view.NewWindowRequested+=delegate(object sender,CoreWebView2NewWindowRequestedEventArgs e) {
             e.Handled=true;
-            if(CommunityToolLinks.Contains(e.Uri)||e.Uri==Portal||e.Uri==Portal+"#auctions"||e.Uri==ToolkitPackages.GitHub||OctoPatchNotes.IsOfficialLink(e.Uri)||addonSourceLinks.Contains(e.Uri)||MpqDiscovery.IsSourceLink(e.Uri))Open(e.Uri);
+            if(CommunityToolLinks.Contains(e.Uri)||e.Uri==OctoBotStatus||e.Uri==Portal||e.Uri==Portal+"#auctions"||e.Uri==ToolkitPackages.GitHub||OctoPatchNotes.IsOfficialLink(e.Uri)||addonSourceLinks.Contains(e.Uri)||MpqDiscovery.IsSourceLink(e.Uri))Open(e.Uri);
         };
         view.WebMessageReceived+=OnMessage;
         byte[] document;
@@ -160,6 +170,12 @@ internal sealed class RenderedToolkit : Form {
                 case InterfaceUrl+"launcher-nzoth.jpg": resource="LauncherNzoth.jpg";mime="image/jpeg";break;
                 case InterfaceUrl+"launcher-turtle.jpg": resource="LauncherTurtle.jpg";mime="image/jpeg";break;
                 case InterfaceUrl+"launcher-hammers.png": resource="LauncherHammers.png";mime="image/png";break;
+                case InterfaceUrl+"broadcast-notification.mp3":
+                    resource="BroadcastNotification.mp3";mime="audio/mpeg";
+                    if(!GetType().Assembly.GetManifestResourceNames().Contains(resource)){
+                        e.Response=environment.CreateWebResourceResponse(null,404,"Not Found","");return;
+                    }
+                    break;
                 case InterfaceUrl+"octowow-logo.webp": resource="OctoWoWLogo.webp";mime="image/webp";break;
                 case InterfaceUrl+"communitychronicle.webp": resource="CommunityChronicle.webp";mime="image/webp";break;
                 case InterfaceUrl+"communitylootline.svg": resource="CommunityLootline.svg";mime="image/svg+xml";break;
@@ -185,6 +201,26 @@ internal sealed class RenderedToolkit : Form {
             var request=json.Deserialize<Dictionary<string,object>>(args.WebMessageAsJson);
             string game=TextField(request,"game");
             switch(TextField(request,"action")) {
+                case "server-broadcast":
+                    var broadcastFeed=new Uri("https://octowow.st/announce/feed.json");
+                    string broadcast=null;
+                    try {
+                        broadcast=await Task.Run(()=>Encoding.UTF8.GetString(
+                            ToolkitPackages.Download(broadcastFeed.AbsoluteUri,16384,repositoryServer:broadcastFeed)));
+                    } catch(IOException) { }
+                      catch(System.Net.WebException) { }
+                    Post(new{serverBroadcast=broadcast,broadcastGameRunning=IsOctoWoWRunning(),broadcastSoundAvailable=GetType().Assembly.GetManifestResourceNames().Contains("BroadcastNotification.mp3")});
+                    break;
+                case "realm-status":
+                    var feed=new Uri("https://octobot-population.eqvoice.workers.dev/api/status/latest");
+                    string payload=null;
+                    try {
+                        payload=await Task.Run(()=>Encoding.UTF8.GetString(
+                            ToolkitPackages.Download(feed.AbsoluteUri,16384,repositoryServer:feed)));
+                    } catch(IOException) { }
+                      catch(System.Net.WebException) { }
+                    Post(new{realmStatus=payload});
+                    break;
                 case "play-forum":
                     bool news=IsChecked(request,"news");
                     try { var entries=await Task.Run(()=>OctoPatchNotes.Latest(news)); Post(new{playForum=new{news,entries}}); }
